@@ -5103,7 +5103,18 @@ function onClick(e){
   if(a === 'change'){ selectChange(el.dataset.changeId); return; }
   if(a === 'page-prev'){ goPage(state.page-1); return; }
   if(a === 'page-next'){ goPage(state.page+1); return; }
-  if(a === 'filter'){ state.filter = el.dataset.filter; paintRailList(); return; }
+  if(a === 'filter'){
+    state.filter = el.dataset.filter;
+    const visible = filteredChanges();
+    if(!visible.some(function(change){ return change.id === state.activeChangeId; }) && visible.length){
+      state.page = visible[0].page;
+      state.activeChangeId = visible[0].id;
+      state.noteOpen = false;
+      paintCompare();
+    }
+    paintRailList();
+    return;
+  }
   if(a === 'note-page'){ goPage(Number(el.dataset.page)); return; }
   if(a === 'toggle-rail'){
     state.railOpen = !state.railOpen;

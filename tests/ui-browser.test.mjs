@@ -76,8 +76,10 @@ test('自包含原型完成首页、真实版本对照、交包核验、指标�
     }
     await page.locator('[data-filter="all"]').click();
     assert.ok(await page.locator('.change').count() > 2);
+    await page.locator('.change').last().click();
     await page.locator('[data-filter="focus"]').click();
     assert.equal(await page.locator('.change').count(), 2);
+    assert.doesNotMatch(await page.locator('#evidenceWrap').innerText(), /LC\s*1[\s\S]*LCI/);
     await page.locator('[data-filter="all"]').click();
     await page.locator('.change').last().click();
     await page.locator('[data-action="report"]').click();
