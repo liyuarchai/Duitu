@@ -273,7 +273,21 @@ svg{display:block}
 .workbench{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;background:var(--bg)}
 .compare-body{display:grid;grid-template-columns:minmax(0,1fr) 320px;min-height:0;position:relative}
 .compare-body.rail-closed{grid-template-columns:minmax(0,1fr) 44px}
-.stage{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;min-height:0;background:var(--canvas)}
+.stage{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;min-width:0;min-height:0;background:var(--canvas)}
+.focus-strip{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;padding:7px 12px;background:var(--surface);border-bottom:1px solid var(--line);min-width:0}
+.focus-kicker{font-size:10.5px;color:var(--ink-3);white-space:nowrap}
+.focus-kicker b{font-family:var(--font-mono);font-weight:500;color:var(--ink-2);margin-left:4px}
+.focus-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+.focus-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:3px;background:var(--surface-2);color:var(--ink);text-align:left;transition:border-color .14s ease,background-color .14s ease,box-shadow .14s ease}
+.focus-card:hover{border-color:#A9ADA6;background:var(--surface)}
+.focus-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.focus-card[aria-pressed='true']{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.focus-card-label{font-size:10px;color:var(--ink-3);white-space:nowrap}
+.focus-card-values{display:flex;align-items:center;gap:6px;min-width:0;font-size:11.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.focus-card-old{color:var(--ink-3);overflow:hidden;text-overflow:ellipsis}
+.focus-card-new{font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.focus-card-arrow{color:var(--ink-3);font-size:10px}
+
 .stagebar{height:40px;display:flex;align-items:center;gap:12px;padding:0 12px;border-bottom:1px solid rgba(28,30,28,.09);background:var(--bg)}
 .page-switch{display:flex;align-items:center;gap:4px}
 .page-switch button{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid transparent;border-radius:2px;background:transparent;color:var(--ink-2)}
@@ -555,6 +569,8 @@ td .status{margin-top:1px}
   .form-wrap{padding:32px 24px 48px}
   .file-grid,.mode-grid{grid-template-columns:1fr}
   .panes{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+  .focus-strip{grid-template-columns:1fr;gap:5px}
+  .focus-cards{grid-template-columns:1fr 1fr}
   .pane-body{padding:8px}
   .evidence-body{grid-template-columns:1fr}
   .crops{flex-wrap:wrap}
@@ -575,6 +591,8 @@ td .status{margin-top:1px}
   .brandmark{display:none}
   .review-count,.mode-label{display:none}
   .pane{grid-template-rows:28px minmax(0,1fr)}
+  .focus-cards{grid-template-columns:1fr}
+  .focus-card{grid-template-columns:76px minmax(0,1fr)}
   .entry{grid-template-columns:minmax(0,1fr) 18px;gap:12px}
   .entry-meta{display:none}
   .start-foot{flex-direction:column;align-items:flex-start;gap:14px}
@@ -2666,6 +2684,7 @@ const state = {
   assets:{v1:null,v2:null,expected:null,pkg:null},
   task:null,
   taskError:'',
+  comparisonError:'',
   bootError:'',
   versionResult:null,
   packageResult:null,
@@ -2796,12 +2815,8 @@ function bootBundledCase(){
   state.assets.v1 = {name:v1.filename,sha256:v1.sha256,fileId:stableId('file',[v1.sha256]),source:'bundled',document:v1};
   state.assets.v2 = {name:v2.filename,sha256:v2.sha256,fileId:stableId('file',[v2.sha256]),source:'bundled',document:v2};
   state.task = {task_id:'tengqiao-r1',task_type:'version_compare',project_name:BUNDLED_CASE.project_name,status:'ready',rule_version:RULE_VERSION,created_at:null,completed_at:null};
-  const focusChanges = result.changes.filter(function(change){ return change.focus; });
-  const first = focusChanges[0] || result.changes[0] || null;
   state.view = 'compare';
-  state.page = first ? first.page : 0;
-  state.activeChangeId = first ? first.id : null;
-  state.filter = focusChanges.length ? 'focus' : 'all';
+  if(!restoreBundledFocusSelection()){ throw new Error(state.comparisonError); }
   state.railOpen = window.innerWidth > 1280;
   state.immersive = false;
   state.evidenceOpen = true;
@@ -2810,16 +2825,47 @@ function bootBundledCase(){
 }
 
 
+function orderedFocusChanges(){
+  const focused = state.changes.filter(function(change){ return !!change.focus; });
+  return focused.slice().sort(function(a,b){
+    const aa = normalizeText(a.oldText||'');
+    const bb = normalizeText(b.oldText||'');
+    const ap = aa === '底层' || aa.indexOf('底层平面图') >= 0 ? 0 : 1;
+    const bp = bb === '底层' || bb.indexOf('底层平面图') >= 0 ? 0 : 1;
+    return ap-bp;
+  });
+}
+
 function restoreBundledFocusSelection(){
   if(state.runtime !== 'bundled'){ return false; }
   markBundledFocus(state.changes);
-  const focused = state.changes.filter(function(change){ return !!change.focus; });
-  if(!focused.length){ return false; }
-  state.filter = 'focus';
-  if(!focused.some(function(change){ return change.id === state.activeChangeId; })){
-    state.page = focused[0].page;
-    state.activeChangeId = focused[0].id;
+  const focused = orderedFocusChanges();
+  if(focused.length !== 2){
+    state.comparisonError = '藤桥别墅重点变化配置异常，期望 2 项，实际 ' + focused.length + ' 项。';
+    return false;
   }
+  state.comparisonError = '';
+  state.filter = 'focus';
+  const room = focused.find(function(change){
+    return normalizeText(change.oldText||'') === '卧室' && normalizeText(change.newText||'') === '书房';
+  });
+  const first = room || focused[0];
+  state.page = first.page;
+  state.activeChangeId = first.id;
+  state.noteOpen = false;
+  return true;
+}
+
+
+function refreshBundledEntrySelection(){
+  if(state.runtime !== 'bundled' || state.view !== 'compare'){ return false; }
+  if(!restoreBundledFocusSelection()){
+    state.bootError = state.comparisonError;
+    state.view = 'bootError';
+    render();
+    return false;
+  }
+  paintActiveChange();
   return true;
 }
 
@@ -3391,6 +3437,30 @@ function evidenceHTML(){
     +'</div></div></section>';
 }
 
+function compactChangeText(value){
+  return String(value||'').replace(/[\s\u00A0]+/g,'');
+}
+
+function focusCardLabel(change){
+  const text = compactChangeText(change.oldText) + compactChangeText(change.newText);
+  return text.indexOf('平面图') >= 0 ? '平面图名称' : '房间名称';
+}
+
+function focusChangeCardsHTML(){
+  const focused = orderedFocusChanges();
+  if(!focused.length){ return ''; }
+  return '<section class=focus-strip id=focusStrip aria-label=重点变化>'
+    +'<span class=focus-kicker>重点变化<b>'+focused.length+'</b></span>'
+    +'<div class=focus-cards>'+focused.map(function(change){
+      const oldText = compactChangeText(change.oldText);
+      const newText = compactChangeText(change.newText);
+      return '<button type=button class=focus-card data-action=change data-change-id='+esc(change.id)+' aria-pressed='+(change.id === state.activeChangeId?'true':'false')+' aria-label='+esc(focusCardLabel(change)+'：'+oldText+'改为'+newText)+'>'
+        +'<span class=focus-card-label>'+focusCardLabel(change)+'</span>'
+        +'<span class=focus-card-values><span class=focus-card-old>'+esc(oldText)+'</span><span class=focus-card-arrow>→</span><span class=focus-card-new>'+esc(newText)+'</span></span>'
+        +'</button>';
+    }).join('')+'</div></section>';
+}
+
 function viewCompare(){
   const rail = state.railOpen ? railHTML() : railTabHTML();
   return '<div class="workbench'+(state.immersive?' immersive':'')+'">'
@@ -3420,6 +3490,7 @@ function viewCompare(){
     +'<button type="button" class="btn btn-text btn-sm" data-action="immersive">'+(state.immersive?'退出沉浸':'沉浸')+'</button>'
     +'</div>'
     +'</div>'
+    +focusChangeCardsHTML()
     +'<div class="panes" id="panes">'+paneHTML('v1')+paneHTML('v2')+'</div>'
     +'<div id="evidenceWrap">'+evidenceHTML()+'</div>'
     +'</div>'
@@ -4484,7 +4555,6 @@ async function runActualPackageProc(){
 }
 
 function openCompare(){
-  restoreBundledFocusSelection();
   if(state.runtime !== 'real' && !state.versionResult){
     VPAGES = buildVPairs();
     state.changes = BASE_CHANGES.map(function(c){
@@ -4498,9 +4568,15 @@ function openCompare(){
     });
   }
   state.view = 'compare';
-  state.page = state.changes.length ? state.changes[0].page : 0;
-  state.activeChangeId = state.changes.length ? state.changes[0].id : null;
-  state.filter = state.changes.some(function(change){ return !!change.focus; })?'focus':'all';
+  if(state.runtime === 'bundled'){
+    if(!restoreBundledFocusSelection()){ state.bootError = state.comparisonError; state.view = 'bootError'; render(); return; }
+  } else {
+    state.filter = state.changes.some(function(change){ return !!change.focus; })?'focus':'all';
+    const visible = filteredChanges();
+    const first = visible[0] || state.changes[0] || null;
+    state.page = first ? first.page : 0;
+    state.activeChangeId = first ? first.id : null;
+  }
   state.railOpen = window.innerWidth > 1280;
   state.immersive = false;
   state.evidenceOpen = true;
@@ -4572,13 +4648,51 @@ function paintCompare(){
     b.disabled = state.page >= VPAGES.length-1;
   });
 }
+function updatePaneHighlights(){
+  const change = activeChange();
+  document.querySelectorAll('.panes > .pane').forEach(function(pane,index){
+    const version = index === 0 ? 'v1' : 'v2';
+    const svg = pane.querySelector('.sheet-svg');
+    if(!svg){ return; }
+    const old = svg.querySelector('g.hl[data-hl=change]');
+    if(old){ old.remove(); }
+    if(!change || change.page !== state.page){ return; }
+    const box = version === 'v1' ? (change.oldText ? change.oldBox : null) : (change.newText ? change.newBox : null);
+    if(!box){ return; }
+    const group = document.createElementNS('http://www.w3.org/2000/svg','g');
+    group.setAttribute('class','hl tone-'+changeTone(change));
+    group.setAttribute('data-hl','change');
+    const rect = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    rect.setAttribute('x',box.x);
+    rect.setAttribute('y',box.y);
+    rect.setAttribute('width',box.w);
+    rect.setAttribute('height',box.h);
+    rect.setAttribute('rx','1.5');
+    group.appendChild(rect);
+    svg.appendChild(group);
+  });
+}
+
+function paintActiveChange(){
+  updatePaneHighlights();
+  const wrap = document.getElementById('evidenceWrap');
+  if(wrap){ wrap.innerHTML = evidenceHTML(); }
+  document.querySelectorAll('[data-page-label]').forEach(function(el){ el.textContent = pageLabel(state.page); });
+  document.querySelectorAll('[data-page-name]').forEach(function(el){ el.textContent = currentPageText(); });
+  document.querySelectorAll('.focus-card').forEach(function(card){
+    card.setAttribute('aria-pressed', card.dataset.changeId === state.activeChangeId ? 'true' : 'false');
+  });
+  paintRailList();
+}
+
 function selectChange(id){
   const c = state.changes.find(function(x){ return x.id === id; });
   if(!c){ return; }
+  const pageChanged = state.page !== c.page;
   state.activeChangeId = id;
   state.page = c.page;
   state.noteOpen = false;
-  paintCompare();
+  if(pageChanged){ paintCompare(); } else { paintActiveChange(); }
 }
 function goPage(i){
   state.page = clamp(i,0,Math.max(0,VPAGES.length-1));
@@ -5110,7 +5224,7 @@ function onClick(e){
       state.page = visible[0].page;
       state.activeChangeId = visible[0].id;
       state.noteOpen = false;
-      paintCompare();
+      paintActiveChange();
     }
     paintRailList();
     return;
@@ -5160,9 +5274,9 @@ function onClick(e){
   if(a === 'report-row'){ toggleReportRow(el.dataset.key); return; }
   if(a === 'report'){ openReport(state.view === 'compare' ? 'version' : 'package'); return; }
   if(a === 'back-workspace'){
-    state.view = state.reportKind === 'version' ? 'compare' : 'package';
-    restoreBundledFocusSelection();
     state.exportError = false;
+    if(state.reportKind === 'version'){ openCompare(); return; }
+    state.view = 'package';
     render();
     return;
   }
@@ -5649,6 +5763,16 @@ function init(){
   document.getElementById('rulePicker').addEventListener('change',onRuleTemplateChange);
   document.addEventListener('click',onClick);
   document.addEventListener('keydown',onKey);
+  window.addEventListener('pageshow',function(event){ if(event.persisted){ refreshBundledEntrySelection(); } });
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden){ refreshBundledEntrySelection(); } });
+  let wasWide = window.innerWidth > 1280;
+  window.addEventListener('resize',function(){
+    const wide = window.innerWidth > 1280;
+    if(wide === wasWide){ return; }
+    wasWide = wide;
+    state.railOpen = wide;
+    if(state.view === 'compare'){ render(); }
+  });
   document.addEventListener('dragover',function(e){
     const slot = e.target.closest && e.target.closest('.file-slot, .vfile-drop, .pkg-drop');
     if(slot){ e.preventDefault(); slot.classList.add('drag-over'); }
