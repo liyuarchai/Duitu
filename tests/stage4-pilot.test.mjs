@@ -125,7 +125,7 @@ test('忽略区域和规则模板写入本地复核存储', () => {
     state.ruleTemplate = Object.assign({},DEFAULT_RULE_TEMPLATE,{template_id:'saved-template'});
     persist();
   `);
-  const stored = JSON.parse(engine.context.localStorage.getItem('drawcheck.demo.v1'));
+  const stored = JSON.parse(engine.context.localStorage.getItem(engine.eval('STORAGE_KEY')));
   assert.equal(stored.excludedRegions['0'][0].w, 30);
   assert.equal(stored.ruleTemplate.template_id, 'saved-template');
 });

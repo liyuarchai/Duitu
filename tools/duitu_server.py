@@ -330,7 +330,16 @@ class Handler(BaseHTTPRequestHandler):
         if not target.is_file():
             self.send_error(HTTPStatus.NOT_FOUND)
             return
-        content_type = "text/html; charset=utf-8" if target.suffix.lower() == ".html" else "application/octet-stream"
+        content_types = {
+            ".html": "text/html; charset=utf-8",
+            ".js": "text/javascript; charset=utf-8",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".png": "image/png",
+            ".pdf": "application/pdf",
+            ".json": "application/json",
+        }
+        content_type = content_types.get(target.suffix.lower(), "application/octet-stream")
         data = target.read_bytes()
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", content_type)

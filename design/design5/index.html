@@ -659,6 +659,7 @@ td .status{margin-top:1px}
 <input id="filePicker" type="file" hidden>
 <input id="metricsPicker" type="file" accept=".json,application/json" hidden>
 <input id="rulePicker" type="file" accept=".json,application/json" hidden>
+<script src=./demo/tengqiao/case.js></script>
 <script>
 'use strict';
 
@@ -686,10 +687,10 @@ const STATUS = {
 };
 const TYPE = {modified:'修改',added:'新增',removed:'删除',moved:'移动',page_added:'页面新增',page_removed:'页面删除'};
 const TONE = {danger:'danger',warn:'warn',accent:'accent',muted:'muted',ok:'ok'};
-const STORAGE_KEY = 'drawcheck.demo.v1';
+const STORAGE_KEY = 'drawcheck.tengqiao.v1';
 const DEMO_FILE = {
-  v1:{name:'云栖里二期_施工图_V1.pdf',meta:'7 页 · 8.6 MB',demo:true},
-  v2:{name:'云栖里二期_施工图_V2.pdf',meta:'7 页 · 8.8 MB',demo:true},
+  v1:{name:'藤桥别墅平面图-1.pdf',meta:'1 页 · 横向 · OCR 300 DPI',demo:true},
+  v2:{name:'藤桥别墅平面图-2.pdf',meta:'1 页 · 横向 · OCR 300 DPI',demo:true},
   expected:{name:'云栖里二期_应有图纸清单.xlsx',meta:'18 行 · 12 KB',demo:true},
   expectedPdf:{name:'云栖里二期_交图单.pdf',meta:'2 页 · 18 行图纸 · 1.8 MB',demo:true,sourceType:'pdf'},
   pkg:{name:'云栖里二期_施工图交付包.zip',meta:'4 个 PDF · 17 页 · 24.8 MB',demo:true}
@@ -1587,12 +1588,14 @@ function pageBox(page){
 
 function displayBox(block,page){
   const box = pageBox(page);
+  const outW = page && page.imageData ? Number(page.width)||640 : 640;
+  const outH = page && page.imageData ? Number(page.height)||900 : 900;
   const bbox = block && block.bbox || [0,0,10,10];
   return {
-    x:Math.round((bbox[0]/box.w*640)*100)/100,
-    y:Math.round((bbox[1]/box.h*900)*100)/100,
-    w:Math.max(4,Math.round((bbox[2]/box.w*640)*100)/100),
-    h:Math.max(4,Math.round((bbox[3]/box.h*900)*100)/100)
+    x:Math.round((bbox[0]/box.w*outW)*100)/100,
+    y:Math.round((bbox[1]/box.h*outH)*100)/100,
+    w:Math.max(4,Math.round((bbox[2]/box.w*outW)*100)/100),
+    h:Math.max(4,Math.round((bbox[3]/box.h*outH)*100)/100)
   };
 }
 
@@ -1736,26 +1739,38 @@ function comparePageText(pageA,pageB,pairIndex,options){
   }
   oldBlocks.forEach(function(oldItem){
     const candidates = newBlocks.filter(function(item){ return !item.used && item.block.normalized === oldItem.block.normalized; });
+    const close = findClosestBlock(oldItem.block,candidates,18);
+    if(close){ close.used = true; oldItem.used = true; }
+  });
+  oldBlocks.forEach(function(oldItem){
+    if(oldItem.used){ return; }
+    const candidates = newBlocks.filter(function(item){ return !item.used; });
+    const close = findClosestBlock(oldItem.block,candidates,14);
+    if(!close){ return; }
+    oldItem.used = true;
+    close.used = true;
+    const similarity = textSimilarity(oldItem.block.normalized,close.block.normalized);
+    push('modified',oldItem,close,Math.max(close.distance <= 4 ? 0.82 : 0.62,similarity),'text');
+  });
+  oldBlocks.forEach(function(oldItem){
+    if(oldItem.used){ return; }
+    const candidates = newBlocks.filter(function(item){ return !item.used && item.block.normalized === oldItem.block.normalized; });
     const close = findClosestBlock(oldItem.block,candidates,180);
-    if(close){
-      close.used = true;
-      oldItem.used = true;
-      if(Math.abs(close.block.bbox[1]-oldItem.block.bbox[1]) > 90){
-        push('moved',oldItem,close,0.9,'position');
-      }
-    }
+    if(!close){ return; }
+    oldItem.used = true;
+    close.used = true;
+    if(Math.abs(close.block.bbox[1]-oldItem.block.bbox[1]) > 90){ push('moved',oldItem,close,0.9,'position'); }
   });
   oldBlocks.forEach(function(oldItem){
     if(oldItem.used){ return; }
     const candidates = newBlocks.filter(function(item){ return !item.used; });
     const close = findClosestBlock(oldItem.block,candidates,95);
-    if(close){
-      const similarity = textSimilarity(oldItem.block.normalized,close.block.normalized);
-      if(similarity >= (options.textPairThreshold || 0.28) || close.distance <= 10){
-        oldItem.used = true;
-        close.used = true;
-        push('modified',oldItem,close,Math.max(close.distance <= 10 ? 0.72 : 0.45,similarity),'text');
-      }
+    if(!close){ return; }
+    const similarity = textSimilarity(oldItem.block.normalized,close.block.normalized);
+    if(similarity >= (options.textPairThreshold || 0.28) || close.distance <= 10){
+      oldItem.used = true;
+      close.used = true;
+      push('modified',oldItem,close,Math.max(close.distance <= 10 ? 0.72 : 0.45,similarity),'text');
     }
   });
   oldBlocks.forEach(function(item){ if(!item.used){ push('removed',item,null,0.9,'text'); } });
@@ -2703,8 +2718,100 @@ const state = {
   })
 };
 
+const BUNDLED_CASE = globalThis.DUITU_TENGQIAO_CASE || null;
+
+function bundledCaseDocument(key){
+  const item = BUNDLED_CASE.files[key];
+  return {
+    filename:item.name,
+    sha256:item.sha256,
+    page_count:item.pages.length,
+    pages:item.pages.map(function(pageData,index){
+      const page = {
+        page_id:stableId('page',[item.sha256,index+1]),
+        file_id:stableId('file',[item.sha256]),
+        page_number:index+1,
+        width:Number(pageData.width)||640,
+        height:Number(pageData.height)||900,
+        rotation:0,
+        read_status:'unreadable',
+        source:'ocr',
+        text_blocks:[],
+        imageData:pageData.image||null
+      };
+      applyServiceOcrPage(page,{
+        width:Number(pageData.ocr_width)||page.width,
+        height:Number(pageData.ocr_height)||page.height,
+        rotation:0,
+        lines:pageData.lines||[]
+      });
+      page.rotation = 0;
+      page.display_rotation = 0;
+      page.imageData = pageData.image||null;
+      page.ocr = Object.assign({},BUNDLED_CASE.ocr,{confidence:null});
+      if(!page.title_block){
+        page.title_block = {project_name:BUNDLED_CASE.project_name,drawing_no_raw:null,drawing_no_normalized:null,drawing_name:null,revision_raw:null,revision_normalized:null,date_raw:null,date_normalized:null,date_precision:null,bbox_map:{},confidence_map:{},page_number:index+1};
+      }
+      page.title_block.project_name = BUNDLED_CASE.project_name;
+      page.title_block.drawing_no_raw = BUNDLED_CASE.verified_drawing_no||'建施-03';
+      page.title_block.drawing_no_normalized = normalizeDrawingNo(page.title_block.drawing_no_raw);
+      return page;
+    })
+  };
+}
+
+function markBundledFocus(changes){
+  const rules = BUNDLED_CASE && Array.isArray(BUNDLED_CASE.focus_rules) ? BUNDLED_CASE.focus_rules : [];
+  changes.forEach(function(change){
+    const oldText = normalizeText(change.oldText||'');
+    const newText = normalizeText(change.newText||'');
+    change.focus = rules.some(function(rule){
+      const expectedOld = normalizeText(rule.old_text||'');
+      const expectedNew = normalizeText(rule.new_text||'');
+      return oldText === expectedOld && newText === expectedNew;
+    });
+  });
+  return changes;
+}
+
+function bootBundledCase(){
+  if(!BUNDLED_CASE || !BUNDLED_CASE.files || !BUNDLED_CASE.files.v1 || !BUNDLED_CASE.files.v2){
+    throw new Error('藤桥别墅静态案例数据未加载。');
+  }
+  const v1 = bundledCaseDocument('v1');
+  const v2 = bundledCaseDocument('v2');
+  const result = compareVersionDocuments(v1,v2,{
+    fuzzyNameThreshold:state.ruleTemplate.fuzzy_threshold,
+    textPairThreshold:state.ruleTemplate.text_pair_threshold
+  });
+  result.changes = markBundledFocus(result.changes);
+  applyVersionResult(result);
+  state.runtime = 'bundled';
+  state.offline = true;
+  state.ocrService = 'bundled';
+  state.caseProjectName = BUNDLED_CASE.project_name;
+  state.files.v1 = {name:v1.filename,meta:'1 页 · 横向正向 · OCR 300 DPI',demo:true,valid:true,sha256:v1.sha256,sourceType:'pdf'};
+  state.files.v2 = {name:v2.filename,meta:'1 页 · 横向正向 · OCR 300 DPI',demo:true,valid:true,sha256:v2.sha256,sourceType:'pdf'};
+  state.assets.v1 = {name:v1.filename,sha256:v1.sha256,fileId:stableId('file',[v1.sha256]),source:'bundled',document:v1};
+  state.assets.v2 = {name:v2.filename,sha256:v2.sha256,fileId:stableId('file',[v2.sha256]),source:'bundled',document:v2};
+  state.task = {task_id:'tengqiao-r1',task_type:'version_compare',project_name:BUNDLED_CASE.project_name,status:'ready',rule_version:RULE_VERSION,created_at:null,completed_at:null};
+  const focusChanges = result.changes.filter(function(change){ return change.focus; });
+  const first = focusChanges[0] || result.changes[0] || null;
+  state.view = 'compare';
+  state.page = first ? first.page : 0;
+  state.activeChangeId = first ? first.id : null;
+  state.filter = focusChanges.length ? 'focus' : 'all';
+  state.railOpen = window.innerWidth > 1280;
+  state.immersive = false;
+  state.evidenceOpen = true;
+  state.noteOpen = false;
+  state.taskError = '';
+}
+
+
 function persist(){
-  const data = {changes:{},issues:{},excludedRegions:state.excludedRegions,ruleTemplate:state.ruleTemplate};
+  const previous = readStore();
+  const data = {changes:Object.assign({},previous.changes||{}),issues:Object.assign({},previous.issues||{}),excludedRegions:state.excludedRegions,ruleTemplate:state.ruleTemplate};
   state.changes.forEach(function(c){ data.changes[c.id] = {status:c.status,note:c.note,reviewHistory:c.reviewHistory||[],updatedAt:c.updatedAt||null}; });
   state.issues.forEach(function(i){ data.issues[i.id] = {status:i.status,note:i.note,reviewHistory:i.reviewHistory||[],updatedAt:i.updatedAt||null}; });
   try{
@@ -2748,15 +2855,21 @@ function statusChip(status,longLabel){
 function tag(text,tone){
   return '<span class="tag '+(tone?'tone-'+tone:'')+'">'+esc(text)+'</span>';
 }
+function projectDisplayName(){
+  return state.caseProjectName || state.task && state.task.project_name || '当前项目';
+}
 function offlinePill(){
+  if(state.runtime === 'bundled'){ return '<span class="offline-pill"><span class="dot"></span>静态演示 - OCR 300 DPI</span>'; }
   return state.offline ? '<span class="offline-pill"><span class="dot" aria-hidden="true"></span>离线演示数据</span>' : '';
 }
 function ocrServiceTag(){
+  if(state.runtime === 'bundled'){ return '<span class="tag tone-ok">构建时 OCR 已完成</span>'; }
   if(state.ocrService === 'ready'){ return '<span class="tag tone-ok">本地 OCR 已启用</span>'; }
   if(state.ocrService === 'checking'){ return '<span class="tag tone-neutral">OCR 检查中</span>'; }
   return '<span class="tag tone-warn">OCR 不可用</span>';
 }
 function ocrExplainer(){
+  if(state.runtime === 'bundled'){ return '静态案例使用 Windows OCR 的 300 DPI 识别快照。'; }
   if(state.ocrService === 'ready'){
     return '扫描 PDF、ZIP 内扫描页和 PDF 交图单会自动进行本地 OCR。';
   }
@@ -2800,8 +2913,9 @@ function reviewCounts(items){
 }
 function changeCounts(){
   let done = 0;
-  state.changes.forEach(function(c){ if(c.status !== 'pending'){ done++; } });
-  return {total:state.changes.length,done:done};
+  const items = reviewScopeChanges();
+  items.forEach(function(c){ if(c.status !== 'pending'){ done++; } });
+  return {total:items.length,done:done};
 }
 function currentIssues(){
   if(state.runtime === 'real'){ return state.issues; }
@@ -2851,7 +2965,7 @@ function pkgCounts(){
 }
 
 function viewStart(){
-  const recent = '云栖里二期 V1 → V2';
+  const recent = projectDisplayName() + ' 平面图-1 → 平面图-2';
   const recentHTML = recent
     ? '<button type="button" class="recent" data-action="recent"><span class="mono">最近：</span><span>'+esc(recent)+'</span></button>'
     : '<span class="recent-empty">暂无最近任务</span>';
@@ -3097,13 +3211,26 @@ function paneHTML(version){
     +'</section>';
 }
 
-function railListHTML(){
-  const all = state.changes;
-  const visible = all.filter(function(c){
-    if(state.filter === 'pending'){ return c.status === 'pending'; }
-    if(state.filter === 'done'){ return c.status !== 'pending'; }
+function focusFilterButton(){
+  if(!state.changes.some(function(change){ return !!change.focus; })){ return ''; }
+  return '<button type=' + String.fromCharCode(34) + 'button' + String.fromCharCode(34) + ' class=' + String.fromCharCode(34) + 'filter' + String.fromCharCode(34) + ' data-action=' + String.fromCharCode(34) + 'filter' + String.fromCharCode(34) + ' data-filter=' + String.fromCharCode(34) + 'focus' + String.fromCharCode(34) + ' aria-pressed=' + String.fromCharCode(34) + String.fromCharCode(39) + '+(state.filter===' + String.fromCharCode(39) + 'focus' + String.fromCharCode(39) + '?' + String.fromCharCode(39) + 'true' + String.fromCharCode(39) + ':' + String.fromCharCode(39) + 'false' + String.fromCharCode(39) + ')+' + String.fromCharCode(39) + String.fromCharCode(34) + '>重点</button>';
+}
+
+function filteredChanges(){
+  return state.changes.filter(function(change){
+    if(state.filter === 'focus'){ return !!change.focus; }
+    if(state.filter === 'pending'){ return change.status === 'pending'; }
+    if(state.filter === 'done'){ return change.status !== 'pending'; }
     return true;
   });
+}
+function reviewScopeChanges(){
+  const focus = state.changes.filter(function(change){ return !!change.focus; });
+  return focus.length ? focus : state.changes;
+}
+
+function railListHTML(){
+  const visible = filteredChanges();
   if(!visible.length){
     return '<div class="rail-empty">无符合筛选的变化<br><button type="button" class="link-btn" data-action="filter" data-filter="all">查看全部</button></div>';
   }
@@ -3124,9 +3251,10 @@ function railListHTML(){
 function railHTML(){
   const counts = changeCounts();
   return '<aside class="rail" id="rail" aria-label="变化清单">'
-    +'<div class="rail-head"><span class="rail-title">文字变化</span><span class="rail-count">'+counts.total+'</span>'
+    +'<div class="rail-head"><span class="rail-title">文字变化</span><span class="rail-count">'+filteredChanges().length+'</span>'
     +'<button type="button" class="icon-btn" data-action="toggle-rail" aria-label="收起变化清单">'+ICON.right+'</button></div>'
     +'<div class="rail-tools" role="group" aria-label="筛选复核状态">'
+    +focusFilterButton()
     +'<button type="button" class="filter" data-action="filter" data-filter="all" aria-pressed="'+(state.filter==='all'?'true':'false')+'">全部</button>'
     +'<button type="button" class="filter" data-action="filter" data-filter="pending" aria-pressed="'+(state.filter==='pending'?'true':'false')+'">待复核</button>'
     +'<button type="button" class="filter" data-action="filter" data-filter="done" aria-pressed="'+(state.filter==='done'?'true':'false')+'">已处理</button>'
@@ -3139,7 +3267,7 @@ function railHTML(){
 }
 
 function pageNotesHTML(){
-  if(state.runtime === 'real' && state.versionResult){
+  if(state.versionResult){
     return state.versionResult.pairs.map(function(pair,index){
       const unreadable = pair.a && pair.a.read_status !== 'readable' || pair.b && pair.b.read_status !== 'readable';
       const unmatched = pair.status !== 'matched';
@@ -3153,7 +3281,7 @@ function pageNotesHTML(){
 }
 
 function railTabHTML(){
-  const n = state.changes.length;
+  const n = reviewScopeChanges().length;
   return '<aside class="rail rail-tab" aria-label="变化清单已收起"><button type="button" data-action="toggle-rail">变化 '+n+'</button></aside>';
 }
 
@@ -3178,7 +3306,7 @@ function changeCrop(version,c){
   if(!p || !box){
     return '<figure class="crop"><figcaption>'+esc(v.toUpperCase()+' 无对应页面')+'</figcaption><div class="crop-frame report-thumb-empty">无对应页面</div></figure>';
   }
-  const cb = cropBox(box);
+  const cb = cropBox(box,p);
   const svg = sheetSVG(p,{viewBox:cb,highlight:hasText?box:null,tone:changeTone(c)});
   const value = v === 'v1' ? (c.oldText || '无') : (c.newText || '无');
   const label = v === 'v1' ? 'V1' : 'V2';
@@ -3214,7 +3342,7 @@ function evidenceHTML(){
   }
   if(!c){
     const pair = VPAGES[state.page];
-    const noTextChange = state.runtime === 'real' && state.versionResult && pair && pair.status === 'matched' && pair.a && pair.b && pair.a.read_status === 'readable' && pair.b.read_status === 'readable' && !state.changes.some(function(change){ return change.page === state.page; });
+    const noTextChange = state.versionResult && pair && pair.status === 'matched' && pair.a && pair.b && pair.a.read_status === 'readable' && pair.b.read_status === 'readable' && !state.changes.some(function(change){ return change.page === state.page; });
     if(state.runtime === 'demo' && state.page === 0 || noTextChange){
       return '<section class="evidence"><div class="evidence-bar"><span class="ev-label">页面提示</span><span class="ev-summary">P'+(state.page+1)+' 未发现文字差异</span><div class="ev-bar-right"><button type="button" class="btn btn-text btn-sm" data-action="toggle-evidence">收起</button></div></div>'
         +'<div class="page-notice"><div class="empty-proof"><p class="empty-title">未发现文字差异</p><p>未检查图形变化。</p></div></div></section>';
@@ -3246,7 +3374,7 @@ function viewCompare(){
     +'<header class="appbar">'
     +'<div class="appbar-left">'
     +iconBtn('start','返回',ICON.left)
-    +'<span class="brandmark">对图·工作台</span><span class="crumb">云栖里二期 · 版本对照</span>'
+    +'<span class="brandmark">对图·工作台</span><span class="crumb">'+esc(projectDisplayName())+' · 版本对照</span>'
     +(state.immersive?'<button type="button" class="btn btn-text btn-sm" data-action="immersive">退出沉浸</button>':'')
     +'</div>'
     +'<p class="scope">仅检查文字，不检查图形。</p>'
@@ -3265,7 +3393,7 @@ function viewCompare(){
     +'<button type="button" data-action="page-next" aria-label="下一页"'+(state.page>=VPAGES.length-1?' disabled':'')+'>'+ICON.right+'</button>'
     +'<span class="page-name" data-page-name>'+esc(currentPageText())+'</span></div>'
     +'<div class="stagebar-right">'
-    +'<button type="button" class="rail-open-btn" data-action="toggle-rail">变化 '+state.changes.length+'</button>'
+    +'<button type="button" class="rail-open-btn" data-action="toggle-rail">变化 '+changeCounts().total+'</button>'
     +'<button type="button" class="btn btn-text btn-sm" data-action="immersive">'+(state.immersive?'退出沉浸':'沉浸')+'</button>'
     +'</div>'
     +'</div>'
@@ -3611,7 +3739,8 @@ function buildXlsx(sheets){
 }
 
 function versionExportSheets(){
-  const counts = reviewCounts(state.changes);
+  const changes = reviewScopeChanges();
+  const counts = reviewCounts(changes);
   const summary = [
     ['图纸文本变更清单'],
     ['项目',state.task&&state.task.project_name||'未填写'],
@@ -3621,7 +3750,7 @@ function versionExportSheets(){
     ['待复核',counts.pending],['确认',counts.confirmed],['误报',counts.false_positive],['忽略',counts.ignored]
   ];
   const rows = [['页码','图号','类型','字段','旧值','新值','复核','备注','规则','证据','最近复核']];
-  state.changes.forEach(function(change){
+  changes.forEach(function(change){
     rows.push([
       'P'+(change.page+1),change.sheet,TYPE[change.type],change.field,change.oldText||'',change.newText||'',
       STATUS[change.status].label,change.note||'',change.rule,
@@ -3679,7 +3808,7 @@ function reportThumbIssue(i){
   const p = PKG_PAGES[i.page];
   const box = i.box || {x:300,y:740,w:220,h:120};
   return '<figure class="crop"><figcaption>实际包第 '+(i.page+1)+' 页 · 图签</figcaption><div class="crop-frame">'
-    +sheetSVG(p,{viewBox:cropBox(box),highlight:i.box,tone:i.tone})+'</div></figure>';
+    +sheetSVG(p,{viewBox:cropBox(box,p),highlight:i.box,tone:i.tone})+'</div></figure>';
 }
 function changeDetailHTML(c){
   if(!c){ return ''; }
@@ -3750,17 +3879,18 @@ function toggleReportRow(key){
   state.reportSel = key;
 }
 function versionReportHTML(){
-  const counts = reviewCounts(state.changes);
-  const modified = state.changes.filter(function(c){ return c.type==='modified'; }).length;
-  const added = state.changes.filter(function(c){ return c.type==='added'; }).length;
-  const removed = state.changes.filter(function(c){ return c.type==='removed'; }).length;
+  const reportChanges = reviewScopeChanges();
+  const counts = reviewCounts(reportChanges);
+  const modified = reportChanges.filter(function(c){ return c.type==='modified'; }).length;
+  const added = reportChanges.filter(function(c){ return c.type==='added'; }).length;
+  const removed = reportChanges.filter(function(c){ return c.type==='removed'; }).length;
   const matchCount = state.versionResult
     ? state.versionResult.counts.matched
     : VPAGES.filter(function(pair){ return pair.status==='matched'; }).length;
   const totalPages = state.versionResult ? VPAGES.length : 7;
   const unreadablePages = state.versionResult ? state.versionResult.counts.unreadable : 1;
   const unmatchedPages = state.versionResult ? state.versionResult.counts.unmatched : 1;
-  const rows = state.changes.map(function(c){
+  const rows = reportChanges.map(function(c){
     return '<tr class="report-row" data-action="report-row" data-key="c:'+c.id+'" tabindex="0" aria-expanded="false" title="展开详情">'
       +'<td class="mono">P'+(c.page+1)+'</td><td class="mono">'+esc(c.sheet)+'</td><td>'+TYPE[c.type]+'</td>'
       +'<td class="'+(c.oldText?'cell-old':'cell-none')+'">'+(c.oldText?esc(c.oldText):'无')+'</td>'
@@ -3770,7 +3900,7 @@ function versionReportHTML(){
   return '<div class="report-body">'
     +'<h1 class="report-title">《图纸文本变更清单》</h1>'
     +reportMeta([
-      ['项目','云栖里二期'],
+      ['项目',projectDisplayName()],
       ['检查模式','版本对照'],
       ['V1 文件',state.files.v1?state.files.v1.name:'—'],
       ['V2 文件',state.files.v2?state.files.v2.name:'—'],
@@ -3778,11 +3908,12 @@ function versionReportHTML(){
       ['V2 SHA-256',fileHashText('v2'),true],
       ['检查时间',reportTime()],
       ['规则版本',reportRuleVersion()],
+      ['OCR',state.runtime==='bundled'?'Windows.Media.Ocr · zh-Hans-CN · 300 DPI':(state.ocrService==='ready'?'Windows.Media.Ocr · 本地服务':'未提供')],
       ['评测状态','未评测']
     ])
     +'<section class="report-section"><h2>结果</h2>'
     +'<div class="report-nums">'
-    +'<div class="report-num"><strong>'+state.changes.length+'</strong><span>文字变化</span></div>'
+    +'<div class="report-num"><strong>'+reportChanges.length+'</strong><span>文字变化</span></div>'
     +'<div class="report-num"><strong>'+modified+'</strong><span>修改</span></div>'
     +'<div class="report-num"><strong>'+added+'</strong><span>新增</span></div>'
     +'<div class="report-num"><strong>'+removed+'</strong><span>删除</span></div>'
@@ -3796,7 +3927,7 @@ function versionReportHTML(){
     +'<div class="review-cell"><span>忽略</span><strong>'+counts.ignored+'</strong></div>'
     +'<div class="review-cell"><span>待复核</span><strong>'+counts.pending+'</strong></div>'
     +'</div></section>'
-    +'<section class="report-section"><h2>页面与读取状态</h2><div class="match-list">页面新增 '+state.changes.filter(function(c){return c.type==='page_added';}).length+' · 删除 '+state.changes.filter(function(c){return c.type==='page_removed';}).length+' · 无法匹配 '+unmatchedPages+'；无法读取 '+unreadablePages+' 页。</div></section>'
+    +'<section class="report-section"><h2>页面与读取状态</h2><div class="match-list">页面新增 '+reviewScopeChanges().filter(function(c){return c.type==='page_added';}).length+' · 删除 '+reviewScopeChanges().filter(function(c){return c.type==='page_removed';}).length+' · 无法匹配 '+unmatchedPages+'；无法读取 '+unreadablePages+' 页。</div></section>'
     +'<section class="report-section"><h2>检查范围</h2><div class="scope-copy">'
     +'<p class="strong">仅检查文字变化，不检查图形，不构成审图意见。</p></div></section>'
     +'<div id="exportStatus">'+(state.exportError?exportErrorHTML():'')+'</div>'
@@ -4329,7 +4460,7 @@ async function runActualPackageProc(){
 }
 
 function openCompare(){
-  if(state.runtime !== 'real'){
+  if(state.runtime !== 'real' && !state.versionResult){
     VPAGES = buildVPairs();
     state.changes = BASE_CHANGES.map(function(c){
       const savedChange = saved && saved.changes ? saved.changes[c.id] : null;
@@ -4344,7 +4475,7 @@ function openCompare(){
   state.view = 'compare';
   state.page = state.changes.length ? state.changes[0].page : 0;
   state.activeChangeId = state.changes.length ? state.changes[0].id : null;
-  state.filter = 'all';
+  state.filter = state.changes.some(function(change){ return !!change.focus; })?'focus':'all';
   state.railOpen = window.innerWidth > 1280;
   state.immersive = false;
   state.evidenceOpen = true;
@@ -4432,11 +4563,7 @@ function goPage(i){
   paintCompare();
 }
 function stepChange(dir){
-  const visible = state.changes.filter(function(c){
-    if(state.filter === 'pending'){ return c.status === 'pending'; }
-    if(state.filter === 'done'){ return c.status !== 'pending'; }
-    return true;
-  });
+  const visible = filteredChanges();
   if(!visible.length){ return; }
   let idx = visible.findIndex(function(c){ return c.id === state.activeChangeId; });
   if(idx < 0){ idx = 0; } else { idx = (idx + dir + visible.length) % visible.length; }
@@ -4652,6 +4779,7 @@ async function handlePickedFile(key,file){
   state.taskError = '';
   state.files[key] = {name:file.name,meta:formatSize(file.size)+' · 校验中',demo:false,valid:false};
   state.assets[key] = null;
+  if(key === 'v1' || key === 'v2'){ state.versionResult = null; }
   state.pickTarget = null;
   render();
   const validation = await validateLocalFile(file,slotKind(key));
@@ -4849,6 +4977,7 @@ function onClick(e){
       state.files[key] = Object.assign({},DEMO_FILE[key]);
       state.assets[key] = null;
       if(key === 'expected'){ state.manifestPreview = null; }
+      if(key === 'v1' || key === 'v2'){ state.versionResult = null; }
       state.offline = true;
       state.runtime = 'demo';
       state.taskError = '';
@@ -4860,6 +4989,7 @@ function onClick(e){
     const key = el.dataset.slot;
     state.files[key] = null;
     state.assets[key] = null;
+    if(key === 'v1' || key === 'v2'){ state.versionResult = null; }
     if(key === 'expected'){ state.manifestPreview = null; }
     state.taskError = '';
     render();
@@ -5363,7 +5493,7 @@ function drawPdfPage(p){
       const imageHeight = height*scale;
       return '<g transform="translate(320 450) rotate('+rotation+')"><image href="'+page.imageData+'" x="'+(-imageWidth/2)+'" y="'+(-imageHeight/2)+'" width="'+imageWidth+'" height="'+imageHeight+'" preserveAspectRatio="xMidYMid meet"/></g>';
     }
-    return '<image href="'+page.imageData+'" x="0" y="0" width="640" height="900" preserveAspectRatio="xMidYMid meet"/>';
+    return '<image href="'+page.imageData+'" x="0" y="0" width="'+width+'" height="'+height+'" preserveAspectRatio="xMidYMid meet"/>';
   }
   const width = Number(page.width) || 595.28;
   const height = Number(page.height) || 841.89;
@@ -5446,28 +5576,36 @@ function highlightGroup(box,tone){
   if(!box){ return ''; }
   return '<g class="hl tone-'+(tone||'accent')+'" data-hl="change"><rect x="'+box.x+'" y="'+box.y+'" width="'+box.w+'" height="'+box.h+'" rx="1.5"/></g>';
 }
-function cropBox(box){
-  let w = clamp(box.w + 100,170,240);
-  let h = w / 1.9;
-  let cx = box.x + box.w/2;
-  let cy = box.y + box.h/2;
-  let x = clamp(cx - w/2, 8, 640-8-w);
-  let y = clamp(cy - h/2, 8, 900-8-h);
+function cropBox(box,page){
+  const imagePage = page && page.imageData;
+  const W = imagePage ? Number(page.width)||640 : 640;
+  const H = imagePage ? Number(page.height)||900 : 900;
+  const w = imagePage ? clamp(W * 0.18,260,W * 0.3) : clamp(box.w + 100,170,240);
+  const h = w / 1.9;
+  const cx = box.x + box.w/2;
+  const cy = box.y + box.h/2;
+  const pad = imagePage ? W * 0.02 : 8;
+  const x = clamp(cx - w/2,pad,W-pad-w);
+  const y = clamp(cy - h/2,pad,H-pad-h);
   return {x:Math.round(x*10)/10,y:Math.round(y*10)/10,w:Math.round(w*10)/10,h:Math.round(h*10)/10};
 }
 function sheetSVG(p,opts){
   opts = opts || {};
-  const vb = opts.viewBox ? (opts.viewBox.x+' '+opts.viewBox.y+' '+opts.viewBox.w+' '+opts.viewBox.h) : '0 0 640 900';
-  const content = drawFrame() + drawKind(p) + (p.kind === 'pdf' ? '' : noteArea(p) + titleBlock(p)) + highlightGroup(opts.highlight,opts.tone);
-  return '<svg class="sheet-svg" viewBox="'+vb+'" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+esc((p.no||'')+' '+(p.name||'')+' 图纸页')+'" preserveAspectRatio="xMidYMid meet">'+content+'</svg>';
+  const baseW = p && p.imageData ? Number(p.width)||640 : 640;
+  const baseH = p && p.imageData ? Number(p.height)||900 : 900;
+  const vb = opts.viewBox ? (opts.viewBox.x+' '+opts.viewBox.y+' '+opts.viewBox.w+' '+opts.viewBox.h) : '0 0 '+baseW+' '+baseH;
+  const content = (p.kind === 'pdf' && p.imageData ? '' : drawFrame()) + drawKind(p) + (p.kind === 'pdf' ? '' : noteArea(p) + titleBlock(p)) + highlightGroup(opts.highlight,opts.tone);
+  return '<svg class=' + String.fromCharCode(34) + 'sheet-svg' + String.fromCharCode(34) + ' viewBox=' + String.fromCharCode(34) + vb + String.fromCharCode(34) + ' xmlns=' + String.fromCharCode(34) + 'http://www.w3.org/2000/svg' + String.fromCharCode(34) + ' role=' + String.fromCharCode(34) + 'img' + String.fromCharCode(34) + ' aria-label=' + String.fromCharCode(34) + esc((p.no||'')+' '+(p.name||'')+' 图纸页') + String.fromCharCode(34) + ' preserveAspectRatio=' + String.fromCharCode(34) + 'xMidYMid meet' + String.fromCharCode(34) + '>'+content+'</svg>';
 }
 
 function init(){
   readStore();
   try{ localStorage.setItem(STORAGE_KEY,localStorage.getItem(STORAGE_KEY)||'{}'); state.storageOk = true; }
   catch(e){ state.storageOk = false; }
+  try{ bootBundledCase(); }
+  catch(error){ state.taskError = error && error.message ? error.message : '藤桥别墅静态案例无法加载。'; }
   render();
-  checkLocalOcrService();
+  if(state.runtime !== 'bundled'){ checkLocalOcrService(); }
   document.getElementById('filePicker').addEventListener('change',onPickChange);
   document.getElementById('metricsPicker').addEventListener('change',onMetricsChange);
   document.getElementById('rulePicker').addEventListener('change',onRuleTemplateChange);

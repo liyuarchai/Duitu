@@ -57,6 +57,7 @@ test('真实扫描目录与 ZIP 图纸包可完成本地 OCR 完整对账', { ti
     });
 
     await page.goto(`http://127.0.0.1:${port}/`);
+    await page.locator('[data-action="start"]').click();
     await page.locator('[data-action="start-package"]').click();
     await page.locator('[data-action="clear-slot"][data-slot="expected"]').click();
     let chooserPromise = page.waitForEvent('filechooser');

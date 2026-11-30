@@ -19,24 +19,84 @@ function pdfAsset(lines) {
 test('自包含原型完成首页、真实版本对照、交包核验、指标和导出交互', { timeout: 120000 }, async () => {
   const { chromium } = await import(pathToFileURL(playwrightPath).href);
   const server = http.createServer((request, response) => {
-    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    response.end(fs.readFileSync(htmlPath));
+    const pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
+    if(pathname === '/api/health'){
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ ok:false, ocr:null, pdfRenderer:null }));
+      return;
+    }
+    if(pathname.indexOf('/api/') === 0){
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ ok:false, error:'offline' }));
+      return;
+    }
+    const relative = pathname === '/' || pathname === '/app-v4' ? 'index.html' : pathname.replace(/^\/+/, '');
+    const base = path.dirname(htmlPath);
+    const target = path.resolve(base, relative);
+    if(target !== htmlPath && !target.startsWith(base + path.sep)){
+      response.writeHead(403);
+      response.end('forbidden');
+      return;
+    }
+    try{
+      const data = fs.readFileSync(target);
+      const type = target.endsWith('.html') ? 'text/html; charset=utf-8' : (target.endsWith('.js') ? 'text/javascript; charset=utf-8' : (target.endsWith('.jpg') ? 'image/jpeg' : 'application/octet-stream'));
+      response.writeHead(200, { 'Content-Type': type });
+      response.end(data);
+    }catch(error){
+      response.writeHead(404);
+      response.end('not found');
+    }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const errors = [];
+  const apiRequests = [];
   page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => { const pathname = new URL(request.url()).pathname; if(pathname.startsWith('/api/')) apiRequests.push(pathname); });
+  page.on('response', response => { if(response.status() >= 400){ console.error('HTTP_ERROR', response.status(), response.url()); } });
   page.on('console', message => {
     if (message.type() === 'error') errors.push(message.text());
   });
 
   try {
     await page.goto(`http://127.0.0.1:${port}/`);
+    await page.locator('.compare-body').waitFor();
+    assert.deepEqual(apiRequests, []);
+    assert.match(await page.locator('.crumb').innerText(), /藤桥别墅/);
+    assert.match(await page.locator('.offline-pill').innerText(), /静态演示 - OCR 300 DPI/);
+    assert.equal(await page.locator('.change').count(), 2);
+    assert.match(await page.locator('#changeList').innerText(), /底\s*层\s*平\s*面\s*图[\s\S]*一\s*层\s*平\s*面\s*图/);
+    assert.match(await page.locator('#changeList').innerText(), /卧\s*室[\s\S]*书\s*房/);
+    const viewBoxes = await page.locator('.pane-body svg').evaluateAll(nodes => nodes.map(node => node.getAttribute('viewBox')));
+    for(const box of viewBoxes){
+      const parts = box.split(' ').map(Number);
+      assert.ok(parts[2] > parts[3], '图纸应为横向: ' + box);
+    }
+    await page.locator('[data-filter="all"]').click();
+    assert.ok(await page.locator('.change').count() > 2);
+    await page.locator('[data-filter="focus"]').click();
+    assert.equal(await page.locator('.change').count(), 2);
+    await page.locator('[data-action="report"]').click();
+    assert.match(await page.locator('.report-body').innerText(), /藤桥别墅/);
+    assert.match(await page.locator('.report-body').innerText(), /Windows\.Media\.Ocr/);
+    assert.doesNotMatch(await page.locator('.report-body').innerText(), /云栖里/);
+    await page.locator('[data-action="back-workspace"]').click();
+    await page.locator('.compare-body').waitFor();
+    await page.context().setOffline(true);
+    assert.equal(await page.locator('.change').count(), 2);
+    await page.locator('.change').nth(1).click();
+    await page.context().setOffline(false);
+    const staticChangeId = await page.locator('.change').first().getAttribute('data-change-id');
+    await page.locator('.change').first().click();
+    await page.keyboard.press('c');
+    assert.match(await page.locator('.change').first().locator('.change-status').innerText(), /确认/);
+    await page.locator('[data-action="start"]').click();
     await page.getByRole('heading', { name: '图纸交付预检' }).waitFor();
     assert.match(await page.locator('body').innerText(), /对照版本[\s\S]*核验图纸包/);
-    assert.match(await page.locator('body').innerText(), /离线演示数据/);
+    assert.match(await page.locator('body').innerText(), /静态演示/);
 
     await page.locator('[data-action="start-version"]').click();
     await page.locator('[data-action="clear-slot"][data-slot="v1"]').click();
@@ -64,9 +124,10 @@ test('自包含原型完成首页、真实版本对照、交包核验、指标�
     assert.equal(bytes.subarray(0, 4).toString('hex'), '504b0304');
 
     await page.reload();
-    await page.locator('[data-action="recent"]').click();
-    await page.locator('.change[data-change-id="c1"]').click();
-    assert.match(await page.locator('.change[data-change-id="c1"] .change-status').innerText(), /确认/);
+    await page.locator('.compare-body').waitFor();
+    const persistedChange = page.locator('.change[data-change-id="'+staticChangeId+'"]');
+    await persistedChange.click();
+    assert.match(await persistedChange.locator('.change-status').innerText(), /确认/);
 
     await page.locator('[data-action="start"]').click();
     await page.locator('[data-action="metrics"]').click();
