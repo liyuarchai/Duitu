@@ -29,7 +29,7 @@ start "" "%EDGE%" "%URL%"
 goto end
 
 :url
-start "" "%EDGE%" --new-window "http://127.0.0.1:8765/app-v4"
+start "" "%EDGE%" --new-window "http://127.0.0.1:8765/"
 goto end
 
 :missing

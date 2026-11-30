@@ -56,7 +56,6 @@ test('自包含原型完成首页、真实版本对照、交包核验、指标�
   const apiRequests = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', request => { const pathname = new URL(request.url()).pathname; if(pathname.startsWith('/api/')) apiRequests.push(pathname); });
-  page.on('response', response => { if(response.status() >= 400){ console.error('HTTP_ERROR', response.status(), response.url()); } });
   page.on('console', message => {
     if (message.type() === 'error') errors.push(message.text());
   });
@@ -91,6 +90,7 @@ test('自包含原型完成首页、真实版本对照、交包核验、指标�
     await page.context().setOffline(false);
     const staticChangeId = await page.locator('.change').first().getAttribute('data-change-id');
     await page.locator('.change').first().click();
+    assert.equal(await page.locator('.pane-body g.hl rect').count(), 2);
     await page.keyboard.press('c');
     assert.match(await page.locator('.change').first().locator('.change-status').innerText(), /确认/);
     await page.locator('[data-action="start"]').click();
@@ -245,6 +245,11 @@ test('自包含原型完成首页、真实版本对照、交包核验、指标�
     await page.locator('.pkg').waitFor();
     assert.match(await page.locator('.pkg-boundary').first().innerText(), /未提供清单，不判缺图/);
 
+    const failurePage = await browser.newPage();
+    await failurePage.route('**/demo/tengqiao/case.js', route => route.abort());
+    await failurePage.goto('http://127.0.0.1:'+port+'/');
+    await failurePage.getByText('静态案例无法加载', { exact: true }).waitFor();
+    await failurePage.close();
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

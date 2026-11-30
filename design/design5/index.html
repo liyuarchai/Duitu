@@ -2666,6 +2666,7 @@ const state = {
   assets:{v1:null,v2:null,expected:null,pkg:null},
   task:null,
   taskError:'',
+  bootError:'',
   versionResult:null,
   packageResult:null,
   manifestPreview:null,
@@ -2962,6 +2963,14 @@ function pkgCounts(){
     return {expected:'未提供',actual:17,matched:'—',abnormal:1,uncertain:1};
   }
   return {expected:18,actual:17,matched:14,abnormal:5,uncertain:2};
+}
+
+function viewBootError(){
+  return '<main class=' + String.fromCharCode(34) + 'start' + String.fromCharCode(34) + '><section class=' + String.fromCharCode(34) + 'start-main' + String.fromCharCode(34) + '>'
+    +'<h1 class=' + String.fromCharCode(34) + 'start-title' + String.fromCharCode(34) + '>静态案例无法加载</h1>'
+    +'<p class=' + String.fromCharCode(34) + 'page-sub' + String.fromCharCode(34) + '>'+esc(state.bootError||'藤桥别墅静态资源不可用。')+'</p>'
+    +'<button type=' + String.fromCharCode(34) + 'button' + String.fromCharCode(34) + ' class=' + String.fromCharCode(34) + 'btn btn-primary' + String.fromCharCode(34) + ' data-action=' + String.fromCharCode(34) + 'reload-app' + String.fromCharCode(34) + '>重新加载</button>'
+    +'</section></main>';
 }
 
 function viewStart(){
@@ -4136,7 +4145,8 @@ function renderLayers(focus){
 function render(){
   const app = document.getElementById('app');
   let html = '';
-  if(state.view === 'start'){ html = viewStart(); }
+  if(state.view === 'bootError'){ html = viewBootError(); }
+  else if(state.view === 'start'){ html = viewStart(); }
   else if(state.view === 'importVersion'){ html = viewImportVersion(); }
   else if(state.view === 'importPackage'){ html = viewImportPackage(); }
   else if(state.view === 'processingVersion' || state.view === 'processingPackage'){ html = viewProcessing(); }
@@ -4779,7 +4789,7 @@ async function handlePickedFile(key,file){
   state.taskError = '';
   state.files[key] = {name:file.name,meta:formatSize(file.size)+' · 校验中',demo:false,valid:false};
   state.assets[key] = null;
-  if(key === 'v1' || key === 'v2'){ state.versionResult = null; }
+  if(key === 'v1' || key === 'v2'){ state.versionResult = null; state.caseProjectName = ''; }
   state.pickTarget = null;
   render();
   const validation = await validateLocalFile(file,slotKind(key));
@@ -4932,6 +4942,7 @@ function onClick(e){
   if(!el){ return; }
   const a = el.dataset.action;
   if(a === 'start'){ go('start'); return; }
+  if(a === 'reload-app'){ window.location.reload(); return; }
   if(a === 'start-version'){ go('importVersion'); return; }
   if(a === 'start-package'){ go('importPackage'); return; }
   if(a === 'recent'){ openCompare(); return; }
@@ -4977,7 +4988,7 @@ function onClick(e){
       state.files[key] = Object.assign({},DEMO_FILE[key]);
       state.assets[key] = null;
       if(key === 'expected'){ state.manifestPreview = null; }
-      if(key === 'v1' || key === 'v2'){ state.versionResult = null; }
+      if(key === 'v1' || key === 'v2'){ state.versionResult = null; state.caseProjectName = ''; }
       state.offline = true;
       state.runtime = 'demo';
       state.taskError = '';
@@ -4989,7 +5000,7 @@ function onClick(e){
     const key = el.dataset.slot;
     state.files[key] = null;
     state.assets[key] = null;
-    if(key === 'v1' || key === 'v2'){ state.versionResult = null; }
+    if(key === 'v1' || key === 'v2'){ state.versionResult = null; state.caseProjectName = ''; }
     if(key === 'expected'){ state.manifestPreview = null; }
     state.taskError = '';
     render();
@@ -5603,7 +5614,7 @@ function init(){
   try{ localStorage.setItem(STORAGE_KEY,localStorage.getItem(STORAGE_KEY)||'{}'); state.storageOk = true; }
   catch(e){ state.storageOk = false; }
   try{ bootBundledCase(); }
-  catch(error){ state.taskError = error && error.message ? error.message : '藤桥别墅静态案例无法加载。'; }
+  catch(error){ state.bootError = error && error.message ? error.message : '藤桥别墅静态案例无法加载。'; state.view = 'bootError'; }
   render();
   if(state.runtime !== 'bundled'){ checkLocalOcrService(); }
   document.getElementById('filePicker').addEventListener('change',onPickChange);
