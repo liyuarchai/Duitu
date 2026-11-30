@@ -1,0 +1,2501 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图验 DrawCheck · 图纸交付预检</title>
+<style>
+:root{
+  --bg:#F2F3F1;
+  --canvas:#E8E9E6;
+  --surface:#FFFFFF;
+  --surface-2:#F7F8F6;
+  --ink:#1C1E1C;
+  --ink-2:#4E534D;
+  --ink-3:#63685F;
+  --line:#DADCD7;
+  --line-strong:#C3C6C0;
+  --accent:#2E6074;
+  --accent-hover:#244D5E;
+  --accent-soft:#E9F0F2;
+  --accent-ink:#1E4553;
+  --danger:#A93B32;
+  --danger-soft:#F8EDEB;
+  --warn:#96611C;
+  --warn-soft:#F8F1E5;
+  --ok:#3B7152;
+  --ok-soft:#ECF3EE;
+  --neutral-soft:#EFF0ED;
+  --sheet-shadow:0 1px 2px rgba(22,26,22,.06), 0 0 0 1px rgba(22,26,22,.06);
+  --r1:2px;
+  --r2:4px;
+  --sp1:4px;
+  --sp2:8px;
+  --sp3:12px;
+  --sp4:16px;
+  --sp6:24px;
+  --sp8:32px;
+  --sp12:48px;
+  --sp16:64px;
+  --font-ui:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"SFMono-Regular","SF Mono","Cascadia Mono","Roboto Mono","IBM Plex Mono",Menlo,Consolas,monospace;
+  --t-xs:11px;
+  --t-sm:12px;
+  --t-base:13.5px;
+  --t-md:15px;
+  --t-lg:18px;
+  --t-xl:22px;
+  --t-2xl:28px;
+  --lh:1.65;
+  --lh-tight:1.4;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0}
+html{background:var(--bg);color:var(--ink);font-family:var(--font-ui);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{font-size:var(--t-base);line-height:var(--lh);background:var(--bg);color:var(--ink)}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent);text-decoration:none}
+[hidden]{display:none!important}
+h1,h2,h3,p,dl,dd,dt,figure,ol,ul{margin:0;padding:0}
+ol,ul{list-style:none}
+svg{display:block}
+.icon{width:16px;height:16px;flex:0 0 16px}
+.mono,.num{font-family:var(--font-mono);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+::selection{background:rgba(46,96,116,.18)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:34px;padding:0 14px;border:1px solid transparent;border-radius:3px;background:transparent;color:var(--ink);font-size:13px;font-weight:500;line-height:1;white-space:nowrap;transition:background-color .16s ease,border-color .16s ease,color .16s ease}
+.btn-sm{height:28px;padding:0 10px;font-size:12px}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.btn-primary:disabled{background:#B8C1C0;border-color:#B8C1C0;color:#F7F8F7;cursor:not-allowed}
+.btn-secondary{background:var(--surface);border-color:var(--line-strong);color:var(--ink)}
+.btn-secondary:hover{background:var(--surface-2);border-color:#A9ADA6}
+.btn-text{color:var(--ink-2);padding:0 8px}
+.btn-text:hover{color:var(--accent);background:var(--accent-soft)}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid transparent;border-radius:3px;background:transparent;color:var(--ink-2)}
+.icon-btn:hover{background:var(--surface);border-color:var(--line);color:var(--ink)}
+.icon-btn .icon{width:16px;height:16px}
+.link-btn{display:inline-flex;align-items:center;gap:4px;background:none;border:0;padding:0;color:var(--accent);font-size:12px}
+.link-btn:hover{text-decoration:underline}
+.offline-pill{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border:1px solid var(--line);border-radius:2px;font-size:11px;color:var(--ink-3);white-space:nowrap}
+.offline-pill .dot{width:5px;height:5px;border-radius:50%;background:var(--ink-3)}
+.tag{display:inline-flex;align-items:center;gap:5px;min-height:21px;padding:1px 7px;border:1px solid var(--line);border-radius:2px;background:transparent;color:var(--ink-2);font-size:11px;line-height:1.4;white-space:nowrap}
+.tag.tone-danger{color:var(--danger);border-color:#E2C5C1;background:var(--danger-soft)}
+.tag.tone-warn{color:var(--warn);border-color:#E5D3B7;background:var(--warn-soft)}
+.tag.tone-ok{color:var(--ok);border-color:#C9DCCC;background:var(--ok-soft)}
+.tag.tone-neutral{color:var(--ink-2);border-color:var(--line);background:var(--neutral-soft)}
+.status{display:inline-flex;align-items:center;gap:5px;font-size:11px;line-height:1.4;white-space:nowrap}
+.status .dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 6px}
+.status.tone-warn{color:var(--warn)}
+.status.tone-danger{color:var(--danger)}
+.status.tone-ok{color:var(--ok)}
+.status.tone-neutral{color:var(--ink-2)}
+.status.tone-muted{color:var(--ink-3)}
+.status.tone-muted .dot{background:transparent;border:1px solid currentColor}
+.eyebrow{font-family:var(--font-mono);font-size:11px;letter-spacing:.04em;color:var(--ink-3);line-height:1.6}
+.hint{font-size:12px;color:var(--ink-3);line-height:1.65}
+.rule{height:1px;background:var(--line);border:0}
+
+.start{min-height:100vh;min-height:100dvh;max-width:1280px;margin:0 auto;padding:26px 40px 22px;display:flex;flex-direction:column}
+.start-top{display:flex;align-items:center;gap:10px}
+.wordmark{font-size:17px;font-weight:600;letter-spacing:.03em}
+.wm-sub{font-family:var(--font-mono);font-size:10.5px;color:var(--ink-3);letter-spacing:.06em;text-transform:uppercase}
+.start-top .offline-pill{margin-left:14px}
+.start-top-right{margin-left:auto;display:flex;align-items:center;gap:6px}
+.start-main{margin-top:clamp(52px,14vh,120px);max-width:820px}
+.start-kicker{font-family:var(--font-mono);font-size:11px;color:var(--ink-3);letter-spacing:.04em}
+.start-title{font-size:clamp(24px,2.4vw,30px);font-weight:500;line-height:1.45;letter-spacing:0;margin-top:10px}
+.start-sub{font-size:14px;color:var(--ink-2);max-width:58ch;margin-top:8px}
+.entries{margin-top:46px;border-top:1px solid var(--line)}
+.entry{display:grid;grid-template-columns:minmax(0,1fr) auto 20px;align-items:center;gap:24px;width:100%;padding:22px 6px;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left;transition:background-color .16s ease}
+.entry:hover{background:rgba(255,255,255,.62)}
+.entry-title{display:block;font-size:20px;font-weight:500;line-height:1.5;color:var(--ink)}
+.entry-desc{display:block;font-size:12.5px;color:var(--ink-3);margin-top:3px}
+.entry-meta{font-family:var(--font-mono);font-size:11px;color:var(--ink-3);white-space:nowrap}
+.entry .icon{width:18px;height:18px;color:var(--ink-3)}
+.entry:hover .icon{color:var(--accent)}
+.start-foot{margin-top:auto;padding-top:48px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.recent{display:flex;align-items:center;gap:8px;border:0;background:none;padding:0;color:var(--ink-3);font-size:12px;text-align:left}
+.recent:hover{color:var(--accent)}
+.recent .mono{color:var(--ink-2)}
+.start-foot-right{display:flex;align-items:center;gap:16px;font-size:11.5px;color:var(--ink-3)}
+.start-foot-right button{border:0;background:none;padding:0;color:var(--ink-3);font-size:11.5px}
+.start-foot-right button:hover{color:var(--accent);text-decoration:underline}
+
+.page{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.subbar{height:48px;flex:0 0 48px;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--bg)}
+.subbar-title{font-size:13px;font-weight:500}
+.subbar .offline-pill{margin-left:6px}
+.subbar-spacer{flex:1}
+.form-wrap{width:min(980px,100%);margin:0 auto;padding:44px 40px 56px}
+.page-title{font-size:24px;font-weight:600;line-height:1.45;margin-top:7px}
+.page-sub{font-size:13.5px;color:var(--ink-2);max-width:66ch;margin-top:8px}
+.file-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:32px}
+.file-grid.one{grid-template-columns:1fr;max-width:520px}
+.file-slot{min-height:170px;display:flex;flex-direction:column;padding:14px 16px 13px;border:1px dashed var(--line-strong);border-radius:4px;background:rgba(255,255,255,.44);transition:border-color .16s ease,background-color .16s ease}
+.file-slot.is-filled{border-style:solid;border-color:var(--line);background:var(--surface)}
+.file-slot.drag-over{border-color:var(--accent);background:var(--accent-soft)}
+.slot-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.slot-label{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.05em;color:var(--ink-3)}
+.slot-file{display:flex;align-items:flex-start;gap:10px;margin-top:20px;min-width:0}
+.file-icon{width:28px;height:28px;flex:0 0 28px;display:grid;place-items:center;border:1px solid var(--line);border-radius:3px;color:var(--ink-3);background:var(--surface-2)}
+.file-icon .icon{width:15px;height:15px}
+.file-name{font-size:13.5px;font-weight:500;line-height:1.5;word-break:break-all}
+.file-meta{font-family:var(--font-mono);font-size:10.5px;color:var(--ink-3);margin-top:4px;line-height:1.6}
+.slot-actions{display:flex;align-items:center;gap:4px;margin-top:auto;padding-top:10px}
+.empty-slot{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:14px}
+.empty-slot .slot-empty-icon{color:var(--ink-3);margin-bottom:2px}
+.empty-slot p{font-size:11.5px;color:var(--ink-3)}
+.form-actions{display:flex;align-items:center;gap:8px;margin-top:26px;flex-wrap:wrap}
+.action-note{font-size:11.5px;color:var(--ink-3);margin-left:4px}
+.mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:26px}
+.mode-opt{display:grid;gap:4px;text-align:left;min-height:112px;padding:14px 16px;border:1px solid var(--line);border-radius:4px;background:rgba(255,255,255,.5);transition:border-color .16s ease,background-color .16s ease}
+.mode-opt:hover{border-color:var(--line-strong);background:var(--surface)}
+.mode-opt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.mode-title{display:block;font-size:14px;font-weight:600;color:var(--ink)}
+.mode-desc{display:block;font-size:12px;color:var(--ink-2);line-height:1.65;margin-top:2px}
+.mode-bound{display:block;font-family:var(--font-mono);font-size:10.5px;color:var(--ink-3);margin-top:8px;line-height:1.5}
+.mode-opt[aria-pressed="true"] .mode-bound{color:var(--accent-ink)}
+.boundary-line{display:flex;align-items:flex-start;gap:7px;margin-top:22px;font-size:12px;color:var(--ink-2);line-height:1.65}
+.boundary-line .b-dot{width:6px;height:6px;border-radius:50%;background:var(--ink-3);flex:0 0 6px;margin-top:6px}
+.boundary-line.warn{color:var(--warn)}
+.boundary-line.warn .b-dot{background:var(--warn)}
+.boundary-sep{color:var(--line-strong);margin:0 2px}
+
+.process{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:40px}
+.process-inner{width:min(600px,100%)}
+.process-head .eyebrow{color:var(--ink-3)}
+.process-title{font-size:22px;font-weight:600;line-height:1.45;margin-top:6px}
+.process-sub{font-size:12.5px;color:var(--ink-3);margin-top:6px;font-family:var(--font-mono)}
+.steps{margin-top:30px;border-top:1px solid var(--line)}
+.step{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:start;padding:13px 0;border-bottom:1px solid var(--line)}
+.step-index{font-family:var(--font-mono);font-size:10.5px;color:var(--ink-3);padding-top:2px}
+.step-title{font-size:13px;color:var(--ink-2);line-height:1.5}
+.step-detail{font-family:var(--font-mono);font-size:10.5px;color:var(--ink-3);margin-top:3px;line-height:1.6}
+.step-state{font-size:11px;color:var(--ink-3);white-space:nowrap;padding-top:1px}
+.step.is-active .step-title{color:var(--ink);font-weight:600}
+.step.is-active .step-state{color:var(--accent)}
+.step.is-done .step-state{color:var(--ok)}
+.step.is-warn .step-state{color:var(--warn)}
+.process-foot{margin-top:22px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.process-note{font-size:11px;color:var(--ink-3)}
+
+.appbar{height:48px;flex:0 0 48px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:0 10px 0 8px;border-bottom:1px solid var(--line);background:var(--bg)}
+.appbar-left{display:flex;align-items:center;gap:8px;min-width:0}
+.appbar-right{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
+.brandmark{font-size:14px;font-weight:600;letter-spacing:.02em;white-space:nowrap}
+.crumb{font-size:11.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mode-label{font-size:11px;color:var(--ink-3);white-space:nowrap}
+.scope{font-size:11.5px;color:var(--ink-2);text-align:center;white-space:nowrap}
+.review-count{font-family:var(--font-mono);font-size:10.5px;color:var(--ink-3);white-space:nowrap}
+
+.workbench{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;background:var(--bg)}
+.compare-body{display:grid;grid-template-columns:minmax(0,1fr) 320px;min-height:0;position:relative}
+.compare-body.rail-closed{grid-template-columns:minmax(0,1fr) 44px}
+.stage{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;min-height:0;background:var(--canvas)}
+.stagebar{height:40px;display:flex;align-items:center;gap:12px;padding:0 12px;border-bottom:1px solid rgba(28,30,28,.09);background:var(--bg)}
+.page-switch{display:flex;align-items:center;gap:4px}
+.page-switch button{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid transparent;border-radius:2px;background:transparent;color:var(--ink-2)}
+.page-switch button:hover:not(:disabled){border-color:var(--line-strong);background:var(--surface)}
+.page-switch button:disabled{color:#AEB2AB;cursor:default}
+.page-label{font-family:var(--font-mono);font-size:11px;color:var(--ink-2);min-width:74px;text-align:center}
+.page-name{font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:6px}
+.stagebar-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.progress{font-family:var(--font-mono);font-size:10.5px;color:var(--ink-3);white-space:nowrap}
+.progress b{color:var(--ink-2);font-weight:500}
+.rail-open-btn{display:none}
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:14px;min-height:0}
+.pane{display:grid;grid-template-rows:30px minmax(0,1fr);min-width:0;min-height:0;background:var(--canvas);border:1px solid rgba(28,30,28,.09);border-radius:3px}
+.pane-head{display:flex;align-items:center;gap:7px;padding:0 10px;background:var(--surface);border-bottom:1px solid var(--line);min-width:0}
+.pane-version{font-family:var(--font-mono);font-size:10.5px;color:var(--ink-2);font-weight:500}
+.pane-file{font-size:10.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pane-page{margin-left:auto;font-family:var(--font-mono);font-size:10px;color:var(--ink-3);white-space:nowrap}
+.pane-body{display:flex;align-items:center;justify-content:center;padding:10px;min-height:0;overflow:hidden}
+.pane-body .sheet-svg{height:100%;width:auto;max-width:100%;background:#fff;box-shadow:var(--sheet-shadow)}
+
+.evidence{background:var(--surface);border-top:1px solid var(--line);max-height:46vh;overflow:auto}
+.evidence.collapsed{max-height:none;overflow:visible}
+.evidence-bar{height:35px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);z-index:2}
+.ev-label{font-size:11px;color:var(--ink-2);font-weight:500;white-space:nowrap}
+.ev-summary{font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ev-bar-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.evidence.collapsed .evidence-bar{border-bottom:0}
+.evidence-body{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:start;padding:12px 14px 14px}
+.crops{display:flex;gap:10px;align-items:flex-start}
+.crop{width:186px;min-width:0}
+.crop figcaption{font-family:var(--font-mono);font-size:10px;color:var(--ink-3);line-height:1.5;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crop-frame{height:96px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:2px;background:#fff;overflow:hidden}
+.crop-frame .sheet-svg{width:100%;height:100%}
+.crop-value{font-size:10.5px;color:var(--ink-2);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-copy{min-width:0}
+.ev-title{font-size:13px;font-weight:600;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
+.ev-explain{font-size:12px;color:var(--ink-2);line-height:1.65;margin-top:4px;max-width:72ch}
+.ev-meta{display:flex;flex-wrap:wrap;gap:3px 14px;margin-top:7px;font-family:var(--font-mono);font-size:10px;color:var(--ink-3);line-height:1.6}
+.ev-meta .flag{color:var(--warn)}
+.ev-actions{display:flex;align-items:center;gap:10px;margin-top:9px;flex-wrap:wrap}
+.segmented{display:inline-flex;align-items:stretch;border:1px solid var(--line-strong);border-radius:3px;overflow:hidden;background:var(--surface)}
+.seg-btn{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 9px;border:0;border-left:1px solid var(--line);background:transparent;color:var(--ink-2);font-size:11px;white-space:nowrap}
+.seg-btn:first-child{border-left:0}
+.seg-btn:hover{background:var(--surface-2)}
+.seg-btn[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.seg-btn .dot{width:5px;height:5px;border-radius:50%;background:currentColor}
+.note-toggle{height:30px;padding:0 9px;border:1px solid var(--line-strong);border-radius:3px;background:var(--surface);color:var(--ink-2);font-size:11px;display:inline-flex;align-items:center;gap:5px}
+.note-toggle:hover{border-color:#A9ADA6;background:var(--surface-2)}
+.note-toggle .icon{width:13px;height:13px}
+.saved-line{font-size:10.5px;color:var(--ink-3);margin-left:auto;white-space:nowrap}
+.note-editor{display:grid;gap:7px;margin-top:9px}
+.note-editor textarea{width:100%;min-height:58px;resize:vertical;padding:8px 10px;border:1px solid var(--line-strong);border-radius:3px;background:var(--surface);font-size:12px;line-height:1.65}
+.note-editor textarea:focus-visible{border-color:var(--accent)}
+.note-actions{display:flex;align-items:center;gap:8px}
+.empty-proof{padding:18px 14px 20px;max-width:68ch}
+.empty-title{font-size:13px;font-weight:600;color:var(--ink)}
+.empty-proof p+p{font-size:12px;color:var(--ink-3);margin-top:4px}
+.page-note{display:flex;align-items:flex-start;gap:7px;margin-bottom:11px;font-size:11.5px;color:var(--warn);line-height:1.6}
+.page-note .dot{width:6px;height:6px;border-radius:50%;background:var(--warn);flex:0 0 6px;margin-top:6px}
+.page-notice{padding:16px 16px 20px;max-width:72ch}
+.page-notice .tag{margin-bottom:7px}
+.page-notice h3{font-size:13.5px;font-weight:600;line-height:1.5}
+.page-notice p{font-size:12px;color:var(--ink-2);line-height:1.7;margin-top:5px}
+.page-notice .sub{color:var(--ink-3);font-size:11.5px}
+
+.rail{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;min-height:0;background:var(--surface);border-left:1px solid var(--line)}
+.rail-head{height:46px;display:flex;align-items:center;gap:8px;padding:0 10px 0 14px;border-bottom:1px solid var(--line)}
+.rail-title{font-size:12px;font-weight:600}
+.rail-count{font-family:var(--font-mono);font-size:10px;color:var(--ink-3)}
+.rail-head .icon-btn{margin-left:auto;width:26px;height:26px}
+.rail-tools{padding:8px 10px 6px;display:flex;gap:3px;flex-wrap:wrap}
+.filter{height:24px;padding:0 7px;border:1px solid transparent;border-radius:2px;background:transparent;color:var(--ink-3);font-size:11px;white-space:nowrap}
+.filter:hover{background:var(--surface-2);color:var(--ink-2)}
+.filter[aria-pressed="true"]{border-color:var(--line-strong);background:var(--surface-2);color:var(--ink)}
+.change-list{overflow:auto;padding:0 7px 7px;min-height:0}
+.change{display:grid;gap:4px;width:100%;padding:9px 8px 10px;border:0;border-bottom:1px solid rgba(28,30,28,.07);border-radius:2px;background:transparent;text-align:left;color:var(--ink)}
+.change:hover{background:var(--surface-2)}
+.change[aria-current="true"]{background:var(--accent-soft)}
+.change-top{display:flex;align-items:center;gap:7px;min-width:0}
+.change-page{font-family:var(--font-mono);font-size:10px;color:var(--ink-3)}
+.change-sheet{font-family:var(--font-mono);font-size:10px;color:var(--ink-2)}
+.change-type{font-size:10px;color:var(--ink-3)}
+.change-status{margin-left:auto}
+.change-vals{display:flex;align-items:baseline;gap:5px;min-width:0;font-size:12px;line-height:1.5}
+.cv-old{color:var(--ink-3);max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv-new{font-weight:500;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv-none{color:var(--ink-3)}
+.cv-arrow{color:var(--ink-3);font-size:10px}
+.rail-empty{padding:18px 10px;font-size:11.5px;color:var(--ink-3);line-height:1.7}
+.rail-empty button{margin-top:6px}
+.rail-notes{border-top:1px solid var(--line);padding:8px 10px 6px}
+.rail-notes-label{font-family:var(--font-mono);font-size:9.5px;letter-spacing:.05em;color:var(--ink-3);margin-bottom:3px}
+.note-link{display:flex;align-items:center;gap:6px;width:100%;padding:3px 0;border:0;background:none;text-align:left;font-size:10.5px;color:var(--ink-3);line-height:1.5}
+.note-link:hover{color:var(--accent)}
+.note-link .dot{width:5px;height:5px;border-radius:50%;background:var(--line-strong);flex:0 0 5px}
+.note-link.warn .dot{background:var(--warn)}
+.rail-foot{padding:7px 12px;border-top:1px solid var(--line);font-family:var(--font-mono);font-size:9px;color:var(--ink-3);line-height:1.6}
+.rail-tab{display:flex;align-items:flex-start;justify-content:center;padding-top:14px;background:var(--surface);border-left:1px solid var(--line)}
+.rail-tab button{writing-mode:vertical-rl;display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--ink-3);font-size:10.5px;letter-spacing:.06em;padding:6px 2px}
+.rail-tab button:hover{color:var(--accent)}
+.rail-scrim{display:none}
+
+.sheet-svg{overflow:hidden}
+.sheet-svg text{font-family:var(--font-ui)}
+.sheet-svg .num{font-family:var(--font-mono)}
+.sheet-svg .hl rect{fill:rgba(46,96,116,.10);stroke:var(--accent);stroke-width:1.7}
+.sheet-svg .hl.tone-warn rect{fill:rgba(150,97,28,.10);stroke:var(--warn)}
+.sheet-svg .hl.tone-danger rect{fill:rgba(169,59,50,.09);stroke:var(--danger)}
+.sheet-svg .hl.tone-muted rect{fill:rgba(99,104,95,.06);stroke:#8E938B;stroke-dasharray:3 3}
+.sheet-svg .hl.dashed rect{stroke-dasharray:4 3}
+
+.pkg{height:100vh;height:100dvh;display:grid;grid-template-rows:auto auto auto minmax(0,1fr);overflow:hidden;background:var(--bg)}
+.summary{display:flex;align-items:stretch;background:var(--surface);border-bottom:1px solid var(--line)}
+.stat{flex:1;min-width:0;padding:8px 16px 9px;border-right:1px solid var(--line)}
+.stat:last-child{border-right:0}
+.stat-label{display:block;font-size:10.5px;color:var(--ink-3);line-height:1.5}
+.stat-value{display:block;font-family:var(--font-mono);font-size:19px;line-height:1.35;color:var(--ink);margin-top:1px;white-space:nowrap}
+.stat-value.is-text{font-family:var(--font-ui);font-size:13px;color:var(--ink-3);padding-top:5px}
+.stat-unit{font-size:10px;color:var(--ink-3);margin-left:3px}
+.pkg-boundary{display:flex;align-items:center;gap:7px;padding:7px 16px;border-bottom:1px solid var(--line);background:var(--surface-2);font-size:11px;color:var(--ink-2);line-height:1.6}
+.pkg-boundary.warn{color:var(--warn)}
+.pkg-boundary .b-dot{width:6px;height:6px;border-radius:50%;background:var(--ink-3);flex:0 0 6px}
+.pkg-boundary.warn .b-dot{background:var(--warn)}
+.pkg-body{display:grid;grid-template-columns:250px minmax(0,1fr) 330px;min-height:0}
+.pkg-list{display:grid;grid-template-rows:42px minmax(0,1fr);min-height:0;background:var(--surface);border-right:1px solid var(--line)}
+.pkg-list-head{display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:1px solid var(--line)}
+.list-title{font-size:11.5px;font-weight:600;white-space:nowrap}
+.mini-filters{margin-left:auto;display:flex;align-items:center;gap:2px}
+.mini-filter{height:22px;padding:0 6px;border:1px solid transparent;border-radius:2px;background:none;color:var(--ink-3);font-size:10.5px;white-space:nowrap}
+.mini-filter:hover{background:var(--surface-2)}
+.mini-filter[aria-pressed="true"]{border-color:var(--line-strong);background:var(--surface-2);color:var(--ink)}
+.pkg-list-body{overflow:auto;min-height:0}
+.group-label{position:sticky;top:0;z-index:1;padding:6px 12px 4px;background:var(--surface);font-family:var(--font-mono);font-size:9.5px;letter-spacing:.05em;color:var(--ink-3);border-bottom:1px solid rgba(28,30,28,.06)}
+.pkg-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;width:100%;padding:8px 12px 9px;border:0;border-bottom:1px solid rgba(28,30,28,.07);background:transparent;text-align:left;color:var(--ink)}
+.pkg-row:hover{background:var(--surface-2)}
+.pkg-row[aria-current="true"]{background:var(--accent-soft)}
+.pkg-row-top{display:flex;align-items:center;gap:6px;min-width:0}
+.pkg-row-no{font-family:var(--font-mono);font-size:10px;color:var(--ink-2);white-space:nowrap}
+.pkg-row-name{font-size:11.5px;line-height:1.5;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pkg-row-sub{grid-column:1/-1;font-family:var(--font-mono);font-size:9.5px;color:var(--ink-3);line-height:1.5;margin-top:2px}
+.pkg-row .status{align-self:start;margin-top:2px}
+.pkg-view{display:grid;grid-template-rows:40px minmax(0,1fr);min-height:0;min-width:0;background:var(--canvas)}
+.viewer-head{display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--bg);border-bottom:1px solid rgba(28,30,28,.09);min-width:0}
+.viewer-file{font-size:10.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.viewer-tags{margin-left:auto;display:flex;align-items:center;gap:5px}
+.viewer-body{display:flex;align-items:center;justify-content:center;padding:14px;min-height:0;overflow:hidden}
+.viewer-body .sheet-svg{height:100%;width:auto;max-width:100%;background:#fff;box-shadow:var(--sheet-shadow)}
+.viewer-empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:30px;text-align:center}
+.viewer-empty .file-icon{width:34px;height:34px;margin-bottom:4px}
+.viewer-empty strong{font-size:14px;font-weight:600;color:var(--ink)}
+.viewer-empty p{font-size:11.5px;color:var(--ink-3);line-height:1.7;max-width:46ch}
+.viewer-empty .files{margin-top:8px;font-family:var(--font-mono);font-size:10px;color:var(--ink-3);line-height:1.7}
+.pkg-ev{overflow:auto;min-height:0;background:var(--surface);border-left:1px solid var(--line);padding:14px 16px 20px}
+.pkg-ev-kicker{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pkg-ev-title{font-size:14px;font-weight:600;line-height:1.5;margin-top:7px;overflow-wrap:anywhere}
+.kv{margin-top:11px;border-top:1px solid var(--line)}
+.kv div{display:grid;grid-template-columns:56px minmax(0,1fr);gap:8px;padding:7px 0;border-bottom:1px solid rgba(28,30,28,.07)}
+.kv dt{font-size:10.5px;color:var(--ink-3)}
+.kv dd{font-size:11.5px;color:var(--ink);line-height:1.6;overflow-wrap:anywhere}
+.kv dd.mono{font-size:10.5px}
+.pkg-ev .ev-explain{margin-top:10px}
+.pkg-ev .ev-actions{margin-top:12px}
+.pkg-ev .saved-line{margin-left:0;margin-top:8px;display:block}
+.pkg-ev .note-editor{margin-top:10px}
+.issue-open{display:inline-flex;margin-top:8px;font-size:11px;color:var(--accent);background:none;border:0;padding:0}
+.issue-open:hover{text-decoration:underline}
+.review-none{margin-top:12px;font-size:11px;color:var(--ink-3)}
+.pkg-ev .empty-proof{padding:0}
+.pkg-ev .empty-title{font-size:13px}
+
+.report{min-height:100vh;min-height:100dvh;background:var(--bg)}
+.report-bar{position:sticky;top:0;z-index:5}
+.report-scroll{padding:0 0 64px}
+.report-body{width:min(920px,100%);margin:0 auto;padding:38px 40px 0}
+.report-kicker{font-family:var(--font-mono);font-size:10.5px;color:var(--ink-3);letter-spacing:.04em}
+.report-title{font-size:25px;font-weight:600;line-height:1.45;margin-top:7px;letter-spacing:0}
+.report-sub{font-size:12.5px;color:var(--ink-2);margin-top:5px}
+.meta-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:24px}
+.meta-item{padding:9px 12px 10px 0;min-width:0}
+.meta-label{display:block;font-size:10px;color:var(--ink-3);line-height:1.5}
+.meta-value{display:block;font-size:11.5px;color:var(--ink);margin-top:2px;line-height:1.55;overflow-wrap:anywhere}
+.meta-value.mono{font-size:10.5px}
+.report-section{margin-top:30px}
+.report-section h2{font-size:13px;font-weight:600;line-height:1.5;margin:0;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.report-nums{display:flex;flex-wrap:wrap;gap:28px;padding:14px 0 2px}
+.report-num{min-width:72px}
+.report-num strong{display:block;font-family:var(--font-mono);font-size:22px;font-weight:400;line-height:1.3;color:var(--ink)}
+.report-num span{display:block;font-size:10.5px;color:var(--ink-3);margin-top:2px}
+.report-note{font-size:11.5px;color:var(--ink-3);line-height:1.7;margin-top:11px;max-width:78ch}
+.review-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:12px;border-top:1px solid var(--line)}
+.review-cell{padding:10px 12px 10px 0;border-bottom:1px solid var(--line)}
+.review-cell span{display:block;font-size:10.5px;color:var(--ink-3)}
+.review-cell strong{display:block;font-family:var(--font-mono);font-size:17px;font-weight:400;margin-top:1px}
+.table-wrap{overflow-x:auto;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:11.5px;line-height:1.6}
+th{font-size:10px;font-weight:500;color:var(--ink-3);text-align:left;padding:8px 10px 7px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+td{vertical-align:top;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);color:var(--ink-2)}
+td.mono{font-size:10.5px;color:var(--ink)}
+td .status{margin-top:1px}
+.cell-old{color:var(--ink-3)}
+.cell-new{color:var(--ink);font-weight:500}
+.cell-none{color:var(--ink-3)}
+.cell-note{display:block;font-size:10px;color:var(--ink-3);margin-top:3px;overflow-wrap:anywhere}
+.scope-copy{padding-top:12px;max-width:80ch}
+.scope-copy p{font-size:11.5px;color:var(--ink-2);line-height:1.75}
+.scope-copy p+p{margin-top:6px}
+.scope-copy .strong{color:var(--ink);font-weight:500}
+.match-list{padding-top:12px;font-size:11px;color:var(--ink-2);line-height:1.9;overflow-wrap:anywhere}
+.report-issues{margin-top:4px}
+.report-issue{padding:12px 0;border-bottom:1px solid var(--line)}
+.report-issue-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.report-issue-title{font-size:12.5px;font-weight:600;margin-top:5px;color:var(--ink)}
+.report-issue-detail{font-size:11px;color:var(--ink-3);line-height:1.7;margin-top:3px}
+.report-issue-detail .mono{font-size:10px}
+.report-issue-note{font-size:10.5px;color:var(--ink-3);line-height:1.7;margin-top:4px;overflow-wrap:anywhere}
+.export-block{border-top:1px solid var(--line);margin-top:34px;padding-top:14px;display:flex;align-items:flex-start;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.export-copy{font-size:11px;color:var(--ink-3);line-height:1.7;max-width:58ch}
+.export-actions{display:flex;gap:8px;flex-wrap:wrap}
+.export-error{margin-top:12px;display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border:1px solid #E2C5C1;border-radius:3px;background:var(--danger-soft);font-size:11.5px;color:var(--danger);line-height:1.7}
+.export-error .icon{width:15px;height:15px;margin-top:2px;flex:0 0 15px}
+.export-error .retry{margin-top:5px;display:inline-block;border:0;background:none;padding:0;color:var(--danger);font-size:11px;text-decoration:underline}
+.report-foot{margin-top:32px;padding-top:12px;border-top:1px solid var(--line);font-size:10.5px;color:var(--ink-3);line-height:1.7}
+
+.overlay{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px}
+.overlay-scrim{position:absolute;inset:0;background:rgba(24,28,24,.30);border:0;padding:0}
+.overlay-sheet{position:relative;width:min(560px,100%);max-height:calc(100vh - 48px);overflow:auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:4px;box-shadow:0 14px 44px rgba(20,24,20,.18);padding:20px 22px 18px}
+.overlay-head{display:flex;align-items:center;gap:12px}
+.overlay-title{font-size:16px;font-weight:600;line-height:1.5}
+.overlay-head .icon-btn{margin-left:auto}
+.overlay-sub{font-size:11.5px;color:var(--ink-3);line-height:1.65;margin-top:4px}
+.shortcuts{margin-top:16px;border-top:1px solid var(--line)}
+.sc-row{display:grid;grid-template-columns:132px minmax(0,1fr);gap:12px;padding:8px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.sc-keys{font-family:var(--font-mono);font-size:10px;color:var(--ink-2);line-height:1.8}
+.sc-keys kbd{display:inline-block;min-width:20px;padding:0 5px;border:1px solid var(--line-strong);border-radius:2px;background:var(--surface-2);font-family:var(--font-mono);font-size:9.5px;text-align:center;color:var(--ink-2);line-height:18px;margin-right:3px}
+.sc-act{font-size:11.5px;color:var(--ink-2);line-height:1.65}
+.ov-note{margin-top:14px;font-size:11px;color:var(--ink-3);line-height:1.7}
+.ov-actions{display:flex;justify-content:flex-end;margin-top:16px}
+.metric-big{font-size:24px;font-weight:500;line-height:1.45;margin-top:12px}
+.metric-copy{font-size:12px;color:var(--ink-2);line-height:1.75;margin-top:8px;max-width:58ch}
+.metric-copy + .metric-copy{margin-top:6px;color:var(--ink-3)}
+.menu-list{margin-top:14px;border-top:1px solid var(--line)}
+.menu-item{display:flex;align-items:center;gap:12px;width:100%;padding:12px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;color:var(--ink)}
+.menu-item:hover{color:var(--accent)}
+.menu-item .icon{color:var(--ink-3)}
+.menu-item span{display:block;font-size:12.5px}
+.menu-item small{display:block;font-size:10.5px;color:var(--ink-3);margin-top:2px}
+.menu-item .arrow{margin-left:auto;color:var(--ink-3)}
+
+@media (max-width:1360px){
+  .crumb{display:none}
+  .scope{font-size:11px}
+  .form-wrap{padding-left:32px;padding-right:32px}
+}
+@media (max-width:1280px){
+  .compare-body,.compare-body.rail-closed{grid-template-columns:minmax(0,1fr)}
+  .rail{position:fixed;top:48px;right:0;bottom:0;width:320px;z-index:31;transform:translateX(100%);transition:transform .2s ease;box-shadow:-10px 0 30px rgba(20,24,20,.12)}
+  .compare-body.rail-open .rail{transform:translateX(0)}
+  .rail-tab{display:none}
+  .rail-scrim{display:none;position:fixed;inset:48px 0 0 0;z-index:30;border:0;padding:0;background:rgba(24,28,24,.18)}
+  .compare-body.rail-open .rail-scrim{display:block}
+  .rail-open-btn{display:inline-flex;align-items:center;height:26px;padding:0 8px;border:1px solid var(--line-strong);border-radius:2px;background:var(--surface);font-size:10.5px;color:var(--ink-2)}
+  .pkg-body{grid-template-columns:224px minmax(0,1fr) 304px}
+}
+@media (max-width:980px){
+  .start{padding:22px 24px}
+  .form-wrap{padding:32px 24px 48px}
+  .file-grid,.mode-grid{grid-template-columns:1fr}
+  .panes{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+  .pane-body{padding:8px}
+  .evidence-body{grid-template-columns:1fr}
+  .crops{flex-wrap:wrap}
+  .pkg{height:auto;min-height:100vh;overflow:auto;grid-template-rows:auto auto auto auto}
+  .pkg-body{grid-template-columns:1fr;grid-template-rows:auto 58vh auto}
+  .pkg-list{max-height:240px;border-right:0;border-bottom:1px solid var(--line)}
+  .pkg-view{border-bottom:1px solid var(--line)}
+  .pkg-ev{border-left:0}
+  .report-body{padding:28px 24px 0}
+  .meta-grid{grid-template-columns:1fr 1fr}
+  .scope{white-space:normal;max-width:46ch;line-height:1.4}
+}
+@media (max-width:760px){
+  .appbar{grid-template-columns:auto 1fr;height:auto;min-height:48px;padding:6px 8px;row-gap:2px}
+  .appbar-left{grid-column:1;grid-row:1}
+  .appbar-right{grid-column:2;grid-row:1}
+  .scope{grid-column:1/-1;grid-row:2;text-align:left;padding:2px 0 3px}
+  .brandmark{display:none}
+  .review-count,.mode-label{display:none}
+  .pane{grid-template-rows:28px minmax(0,1fr)}
+  .entry{grid-template-columns:minmax(0,1fr) 18px;gap:12px}
+  .entry-meta{display:none}
+  .start-foot{flex-direction:column;align-items:flex-start;gap:14px}
+  .summary{flex-wrap:wrap}
+  .stat{flex:1 1 33%;border-bottom:1px solid var(--line)}
+  .stat:nth-child(3n){border-right:0}
+  .stat-value{font-size:17px}
+  .rail{width:min(320px,86vw)}
+  .report-title{font-size:21px}
+  .review-grid{grid-template-columns:1fr 1fr}
+  .sc-row{grid-template-columns:100px minmax(0,1fr)}
+  .saved-line{margin-left:0;width:100%}
+  .ev-actions{align-items:flex-start;flex-direction:column}
+  .segmented{max-width:100%;overflow-x:auto}
+}
+@media (max-width:520px){
+  .start{padding:18px 16px}
+  .wordmark{font-size:16px}
+  .wm-sub{display:none}
+  .start-main{margin-top:52px}
+  .start-title{font-size:23px}
+  .entry-title{font-size:17px}
+  .form-wrap{padding:24px 16px 40px}
+  .subbar{padding:0 10px}
+  .process{padding:24px 16px}
+  .page-switch .page-name{display:none}
+  .scope{font-size:10.5px}
+  .meta-grid{grid-template-columns:1fr}
+  .report-body{padding:22px 16px 0}
+  .report-nums{gap:18px}
+  .crop{width:calc(50vw - 40px)}
+  .crop-frame{height:82px}
+  .overlay{padding:12px}
+  .overlay-sheet{padding:16px}
+}
+@media print{
+  html,body{background:#fff}
+  .appbar,.offline-pill,.export-block,.scope,.report-kicker{display:none!important}
+  .report-scroll{padding:0}
+  .report-body{width:100%;max-width:none;padding:0}
+  .report-section{break-inside:avoid}
+  .meta-grid{grid-template-columns:repeat(3,1fr)}
+  .report-title{font-size:22px}
+  .table-wrap{overflow:visible}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="layers"></div>
+<input id="filePicker" type="file" hidden>
+<script>
+'use strict';
+
+const ICON = {
+  left:'<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.2 5.2 8 10 12.8"/></svg>',
+  right:'<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.2 10.8 8 6 12.8"/></svg>',
+  arrow:'<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.8 8h10M9 4.3 12.7 8 9 11.7"/></svg>',
+  file:'<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.4 1.9H4.3a.7.7 0 0 0-.7.7v10.8a.7.7 0 0 0 .7.7h7.4a.7.7 0 0 0 .7-.7V5.4L9.4 1.9Z"/><path d="M9.2 2v3.5h3.5"/></svg>',
+  note:'<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.2 2.4 13.6 4.8 6.1 12.3H3.7v-2.4l7.5-7.5Z"/><path d="m9.8 3.8 2.4 2.4"/></svg>',
+  close:'<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>',
+  help:'<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.4 6.1a1.75 1.75 0 1 1 2.7 1.5c-.6.4-1.1.9-1.1 1.7M8 11.5v.1"/></svg>',
+  warn:'<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2 14.2 13H1.8L8 2.2Z"/><path d="M8 6.3v3.3M8 11.6v.1"/></svg>',
+  print:'<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5.8V2.8h6v3"/><path d="M4 12H3V7.3h10V12h-1"/><path d="M5 9.8h6v3.4H5z"/></svg>',
+  download:'<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2v7.4M5 6.8l3 3 3-3M3 13.5h10"/></svg>',
+  up:'<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2 9.7 8 5.9l3.8 3.8"/></svg>',
+  down:'<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2 6.3 8 10.1l3.8-3.8"/></svg>'
+};
+
+const STATUS = {
+  pending:{label:'待复核',tone:'warn'},
+  confirmed:{label:'确认',tone:'danger'},
+  false_positive:{label:'误报',tone:'neutral'},
+  ignored:{label:'忽略',tone:'muted'}
+};
+const TYPE = {modified:'修改',added:'新增',removed:'删除'};
+const TONE = {danger:'danger',warn:'warn',accent:'accent',muted:'muted',ok:'ok'};
+const STORAGE_KEY = 'drawcheck.demo.v1';
+const DEMO_FILE = {
+  v1:{name:'云栖里二期_施工图_V1.pdf',meta:'7 页 · 8.6 MB · 导入于 11-26 16:20',demo:true},
+  v2:{name:'云栖里二期_施工图_V2.pdf',meta:'7 页 · 8.8 MB · 导入于 11-26 16:24',demo:true},
+  expected:{name:'云栖里二期_应有图纸清单.xlsx',meta:'18 行 · 12 KB · 导入于 11-26 16:28',demo:true},
+  pkg:{name:'云栖里二期_施工图交付包.zip',meta:'4 个 PDF · 17 页 · 24.8 MB',demo:true}
+};
+
+const V_PAGES = [
+  {no:'建施-01',name:'总平面图',kind:'site',rev:'B',date:'2026.10'},
+  {no:'建施-02',name:'一层平面图',kind:'plan',rev:'B',date:'2026.10',rooms:['客厅','餐厅','厨房','门厅','起居厅'],areas:['21.4 ㎡','12.6 ㎡','8.2 ㎡','9.8 ㎡','17.6 ㎡']},
+  {no:'建施-03',name:'二层平面图',kind:'plan',rev:'B',date:'2026.10',rooms:['主卧','次卧','卫生间','书房','起居厅'],areas:['14.6 ㎡','11.2 ㎡','5.4 ㎡','12.8 ㎡','18.2 ㎡']},
+  {no:'建施-04',name:'三层平面图',kind:'plan',rev:'B',date:'2026.10',rooms:['主卧','衣帽间','卫生间','露台','楼梯间'],areas:['14.2 ㎡','7.8 ㎡','5.2 ㎡','16.4 ㎡','9.6 ㎡']},
+  {no:'建施-05',name:'立面图',kind:'elevation',rev:'B',date:'2026.10'},
+  {no:'建施-06',name:'剖面图',kind:'section',rev:'B',date:'2026.10'},
+  {no:'建施-07',name:'节点详图',kind:'detail',rev:'B',date:'2026.10'}
+];
+
+const BASE_CHANGES = [
+  {id:'c1',page:2,sheet:'建施-03',type:'modified',field:'房间名称',oldText:'书房',newText:'老人房',oldBox:{x:152,y:500,w:106,h:34},newBox:{x:152,y:500,w:106,h:34},conf:.98,rule:'TXT-02',ruleName:'文字修改',status:'pending',note:'',low:false,explain:'同一房间标签在两版中的位置一致，文字块配对成功，内容由“书房”改为“老人房”。'},
+  {id:'c2',page:3,sheet:'建施-04',type:'modified',field:'尺寸标注',oldText:'3600',newText:'3900',oldBox:{x:178,y:73,w:54,h:26},newBox:{x:178,y:73,w:54,h:26},conf:.94,rule:'TXT-02',ruleName:'文字修改',status:'pending',note:'',low:false,explain:'同一处尺寸标注位置一致，数值由 3600 改为 3900。这里只记录文字变化，不判断尺寸是否正确。'},
+  {id:'c6',page:3,sheet:'建施-04',type:'modified',field:'版次',oldText:'B',newText:'C',oldBox:{x:516,y:810,w:96,h:28},newBox:{x:516,y:810,w:96,h:28},conf:.97,rule:'TXT-02',ruleName:'文字修改',status:'pending',note:'',low:false,explain:'图签版次字段由 B 改为 C。未判断版次变更是否合理，需人工确认。'},
+  {id:'c3',page:4,sheet:'建施-05',type:'added',field:'设计注释',oldText:'',newText:'2. 外墙保温燃烧性能等级 A 级。',oldBox:{x:54,y:712,w:300,h:24},newBox:{x:54,y:712,w:300,h:24},conf:.88,rule:'TXT-01',ruleName:'文字新增',status:'pending',note:'',low:false,explain:'V2 在注释区新增一行文字，V1 的对应位置为空。该行仅作为文字新增记录。'},
+  {id:'c4',page:5,sheet:'建施-06',type:'removed',field:'设计注释',oldText:'2. 参见建施-02 节点做法。',newText:'',oldBox:{x:54,y:712,w:300,h:24},newBox:{x:54,y:712,w:300,h:24},conf:.91,rule:'TXT-03',ruleName:'文字删除',status:'pending',note:'',low:false,explain:'V1 注释区存在该行，V2 中已被删除。未判断删除原因。'},
+  {id:'c5',page:5,sheet:'建施-06',type:'modified',field:'日期',oldText:'2026.10',newText:'2026.11',oldBox:{x:432,y:842,w:66,h:24},newBox:{x:432,y:842,w:66,h:24},conf:.62,rule:'TXT-02',ruleName:'文字修改',status:'pending',note:'',low:true,explain:'日期字段由 2026.10 改为 2026.11。配对置信度 0.62，低于演示阈值，建议逐字核对后再确认。'}
+];
+
+const PAGE_NOTES = {
+  0:{tone:'neutral',title:'未发现文字差异',text:'两版第 1 页的文字层比对未发现新增、删除或修改。仅代表文字结果，不代表图形没有变化。'},
+  4:{tone:'warn',title:'图签日期区域无法读取',text:'V2 第 5 页图签日期区域 OCR 未返回字段。本项不计为“字段缺失”，也没有参与日期变化判断。'},
+  6:{tone:'warn',title:'页面无法匹配',text:'V1 第 7 页为建施-07 节点详图，V2 第 7 页为建施-08 节点详图；图号与图名均不一致，系统未自动配对。这不是设计结论，请在源文件中人工确认页面关系。'}
+};
+
+const EXPECTED = [
+  {no:'建施-01',name:'总平面图',disc:'建筑',row:1,rev:'B'},
+  {no:'建施-02',name:'一层平面图',disc:'建筑',row:2,rev:'B'},
+  {no:'建施-03',name:'二层平面图',disc:'建筑',row:3,rev:'B'},
+  {no:'建施-04',name:'三层平面图',disc:'建筑',row:4,rev:'B'},
+  {no:'建施-05',name:'立面图',disc:'建筑',row:5,rev:'B'},
+  {no:'建施-06',name:'剖面图',disc:'建筑',row:6,rev:'C'},
+  {no:'建施-07',name:'屋顶平面图',disc:'建筑',row:7,rev:'B'},
+  {no:'建施-08',name:'门窗表',disc:'建筑',row:8,rev:'B'},
+  {no:'建施-09',name:'楼梯详图',disc:'建筑',row:9,rev:'B'},
+  {no:'建施-10',name:'节点详图一',disc:'建筑',row:10,rev:'B'},
+  {no:'建施-11',name:'节点详图二',disc:'建筑',row:11,rev:'B'},
+  {no:'建施-12',name:'卫生间详图',disc:'建筑',row:12,rev:'B'},
+  {no:'建施-13',name:'设计说明',disc:'建筑',row:13,rev:'B'},
+  {no:'结施-01',name:'基础平面图',disc:'结构',row:14,rev:'B'},
+  {no:'结施-02',name:'柱配筋图',disc:'结构',row:15,rev:'B'},
+  {no:'给施-01',name:'给排水平面图',disc:'给排水',row:16,rev:'B'},
+  {no:'电施-01',name:'照明平面图',disc:'电气',row:17,rev:'B'},
+  {no:'暖施-01',name:'采暖平面图',disc:'暖通',row:18,rev:'B'}
+];
+
+const PKG_DEFS = [
+  ['建施.pdf','建施-01','总平面图','site','B','2026.10',null,null],
+  ['建施.pdf','建施-02','一层平面图','plan','B','2026.10',['客厅','餐厅','厨房','门厅','起居厅'],['21.4 ㎡','12.6 ㎡','8.2 ㎡','9.8 ㎡','17.6 ㎡']],
+  ['建施.pdf','建施-03','二层平面图','plan','B','2026.10',['主卧','次卧','卫生间','老人房','起居厅'],['14.6 ㎡','11.2 ㎡','5.4 ㎡','12.8 ㎡','18.2 ㎡']],
+  ['建施.pdf','建施-04','三层平面图','plan','B','2026.10',['主卧','衣帽间','卫生间','露台','楼梯间'],['14.2 ㎡','7.8 ㎡','5.2 ㎡','16.4 ㎡','9.6 ㎡']],
+  ['建施.pdf','建施-04','三层平面图','plan','B','2026.10',['主卧','衣帽间','卫生间','露台','楼梯间'],['14.2 ㎡','7.8 ㎡','5.2 ㎡','16.4 ㎡','9.6 ㎡']],
+  ['建施.pdf','建施-05','立面图','elevation','B','2026.10',null,null],
+  ['建施.pdf','建施-06','剖面图','section','B','2026.10',null,null],
+  ['建施.pdf','建施-08','门窗表','table','B','2026.10',null,null],
+  ['建施.pdf','建施-09','楼梯详图','detail','B','2026.10',null,null],
+  ['建施.pdf','建施-10','节点详图一','detail','B','2026.10',null,null],
+  ['建施.pdf','建施-11','节点详图二','detail','B','2026.10',null,null],
+  ['建施.pdf','建施-13','设计说明','text','B','2026.10',null,null],
+  ['结施.pdf','结施-01','基础平面图','plan','B','2026.10',['基础','承台','地梁','集水坑','楼梯'],null],
+  ['结施.pdf','结施-02','柱配筋图','plan','B','2026.10',['框架柱','梁','楼板','剪力墙','楼梯'],null],
+  ['给施.pdf','给施-01','给排水平面图','plan','B','2026.10',['给水','排水','消防','雨水','水表井'],null],
+  ['电施.pdf','电施-01','照明平面图','plan','B','2026.10',['照明','配电','弱电','应急','配电箱'],null],
+  ['建施.pdf','建施-19','景观亭详图','detail','B','2026.10',null,null]
+];
+const PKG_PAGES = PKG_DEFS.map(function(d){
+  return {file:d[0],no:d[1],name:d[2],kind:d[3],rev:d[4],date:d[5],rooms:d[6],areas:d[7]};
+});
+PKG_PAGES[8].unreadable = true;
+
+const BASE_ISSUES = [
+  {id:'i1',category:'缺失',tone:'danger',certain:true,expectedNo:'建施-07',sheet:'建施-07',name:'屋顶平面图',page:null,box:null,rule:'PKG-001',title:'建施-07 屋顶平面图',expected:'建施-07 屋顶平面图',actual:'未找到',source:'《应有图纸清单》第 7 行',status:'pending',note:'',message:'该图号应在实际包内，但 4 个 PDF、共 17 页中没有找到。缺失结论只来自清单第 7 行。'},
+  {id:'i2',category:'缺失',tone:'danger',certain:true,expectedNo:'建施-12',sheet:'建施-12',name:'卫生间详图',page:null,box:null,rule:'PKG-001',title:'建施-12 卫生间详图',expected:'建施-12 卫生间详图',actual:'未找到',source:'《应有图纸清单》第 12 行',status:'pending',note:'',message:'该图号应在实际包内，但 4 个 PDF、共 17 页中没有找到。缺失结论只来自清单第 12 行。'},
+  {id:'i3',category:'缺失',tone:'danger',certain:true,expectedNo:'暖施-01',sheet:'暖施-01',name:'采暖平面图',page:null,box:null,rule:'PKG-001',title:'暖施-01 采暖平面图',expected:'暖施-01 采暖平面图',actual:'未找到',source:'《应有图纸清单》第 18 行',status:'pending',note:'',message:'暖通专业应有图纸未出现在实际包中。缺失结论只来自清单第 18 行。'},
+  {id:'i4',category:'未登记',tone:'danger',certain:true,expectedNo:null,sheet:'建施-19',name:'景观亭详图',page:16,box:{x:394,y:812,w:116,h:22},rule:'PKG-002',title:'建施-19 景观亭详图',expected:'清单未登记',actual:'建施-19 景观亭详图',source:'实际包第 17 页',status:'pending',note:'',message:'包内存在该图号，但《应有清单》未登记。请确认是清单遗漏，还是误交。'},
+  {id:'i5',category:'图号重复',tone:'danger',certain:true,expectedNo:'建施-04',sheet:'建施-04',name:'三层平面图',page:4,box:{x:394,y:812,w:116,h:22},rule:'PKG-003',title:'建施-04 重复出现',expected:'建施-04 ×1',actual:'建施-04 ×2（第 4、5 页）',source:'实际包第 5 页',status:'pending',note:'',message:'同一图号在包内出现两次。系统没有随机选择配对，需人工确认哪一页有效。'},
+  {id:'i6',category:'无法读取',tone:'warn',certain:false,expectedNo:'建施-09',sheet:'建施-09',name:'楼梯详图',page:8,box:{x:392,y:752,w:214,h:112},rule:'TB-003',title:'建施-09 图签无法读取',expected:'建施-09 楼梯详图',actual:'图签无法读取',source:'实际包第 9 页图签',status:'pending',note:'',message:'OCR 未返回图号字段，因此不能确认匹配。本项不计为图纸缺失，也不显示“字段缺失”。'},
+  {id:'i7',category:'版次不一致',tone:'warn',certain:false,expectedNo:'建施-06',sheet:'建施-06',name:'剖面图',page:6,box:{x:516,y:812,w:88,h:22},rule:'TB-009',title:'建施-06 版次不一致',expected:'版次 C（清单第 6 行）',actual:'版次 B（第 7 页图签）',source:'实际包第 7 页图签',status:'pending',note:'',message:'图签版次与应有清单不一致。该判断依赖清单中的版次字段，需人工确认以哪一版为准。'}
+];
+
+function esc(v){
+  return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function pad2(n){ return String(n).padStart(2,'0'); }
+function nowTime(){ const d=new Date(); return pad2(d.getHours())+':'+pad2(d.getMinutes()); }
+function nowStamp(){
+  const d=new Date();
+  return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+' '+pad2(d.getHours())+':'+pad2(d.getMinutes());
+}
+function formatSize(n){
+  if(n == null){ return ''; }
+  if(n >= 1048576){ return (n/1048576).toFixed(1)+' MB'; }
+  if(n >= 1024){ return Math.round(n/1024)+' KB'; }
+  return n+' B';
+}
+function shortText(s,n){
+  if(!s){ return ''; }
+  return s.length > n ? s.slice(0,n)+'…' : s;
+}
+function clamp(n,a,b){ return Math.max(a,Math.min(b,n)); }
+function readStore(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  }catch(e){ return {}; }
+}
+
+function buildVPairs(){
+  return V_PAGES.map(function(base,i){
+    const a = Object.assign({}, base);
+    const b = Object.assign({}, base);
+    if(base.rooms){ a.rooms = base.rooms.slice(); b.rooms = base.rooms.slice(); }
+    if(base.areas){ a.areas = base.areas.slice(); b.areas = base.areas.slice(); }
+    if(i === 2){ a.rooms[3] = '书房'; b.rooms[3] = '老人房'; }
+    if(i === 3){ a.dim = '3600'; b.dim = '3900'; a.rev = 'B'; b.rev = 'C'; }
+    if(i === 4){ a.note = ''; b.note = '2. 外墙保温燃烧性能等级 A 级。'; a.unreadableDate = false; b.unreadableDate = true; }
+    if(i === 5){ a.note = '2. 参见建施-02 节点做法。'; b.note = ''; a.date = '2026.10'; b.date = '2026.11'; }
+    if(i === 6){ a.no = '建施-07'; b.no = '建施-08'; }
+    return {a:a,b:b};
+  });
+}
+const VPAGES = buildVPairs();
+
+const saved = readStore();
+const state = {
+  view:'start',
+  packageMode:'reconcile',
+  files:{v1:Object.assign({},DEMO_FILE.v1),v2:Object.assign({},DEMO_FILE.v2),expected:Object.assign({},DEMO_FILE.expected),pkg:Object.assign({},DEMO_FILE.pkg)},
+  page:2,
+  activeChangeId:'c1',
+  filter:'all',
+  railOpen:true,
+  immersive:false,
+  evidenceOpen:true,
+  noteOpen:false,
+  pkgPage:4,
+  pkgSel:'i:i5',
+  pkgFilter:'dir',
+  reportKind:'version',
+  exportError:false,
+  overlay:null,
+  pickTarget:null,
+  lastFocus:null,
+  storageOk:true,
+  saveText:'',
+  changes:BASE_CHANGES.map(function(c){
+    const s = saved && saved.changes ? saved.changes[c.id] : null;
+    return Object.assign({},c,{status:s && STATUS[s.status] ? s.status : 'pending',note:s && s.note ? s.note : ''});
+  }),
+  issues:BASE_ISSUES.map(function(i){
+    const s = saved && saved.issues ? saved.issues[i.id] : null;
+    return Object.assign({},i,{status:s && STATUS[s.status] ? s.status : 'pending',note:s && s.note ? s.note : ''});
+  })
+};
+
+function persist(){
+  const data = {changes:{},issues:{}};
+  state.changes.forEach(function(c){ data.changes[c.id] = {status:c.status,note:c.note}; });
+  state.issues.forEach(function(i){ data.issues[i.id] = {status:i.status,note:i.note}; });
+  try{
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+    state.storageOk = true;
+  }catch(e){
+    state.storageOk = false;
+  }
+  return state.storageOk;
+}
+function commitSaved(){
+  const ok = persist();
+  state.saveText = ok ? ('已保存 · '+nowTime()) : '本地存储不可用，更改仅保留在本次会话';
+  updateSavedLines();
+}
+function saveLine(){
+  if(state.saveText){ return state.saveText; }
+  return state.storageOk ? '复核状态会保存在本机' : '本地存储不可用，更改仅保留在本次会话';
+}
+function updateSavedLines(){
+  document.querySelectorAll('.saved-line').forEach(function(el){ el.textContent = saveLine(); });
+}
+
+function statusChip(status){
+  const s = STATUS[status] || STATUS.pending;
+  return '<span class="status tone-'+s.tone+'"><span class="dot" aria-hidden="true"></span>'+s.label+'</span>';
+}
+function tag(text,tone){
+  return '<span class="tag '+(tone?'tone-'+tone:'')+'">'+esc(text)+'</span>';
+}
+function offlinePill(){
+  return '<span class="offline-pill"><span class="dot" aria-hidden="true"></span>离线演示数据</span>';
+}
+function iconBtn(action,label,icon,extra){
+  return '<button type="button" class="icon-btn" data-action="'+action+'" aria-label="'+esc(label)+'"'+(extra||'')+'>'+icon+'</button>';
+}
+function pageLabel(i){ return '第 '+(i+1)+' / 7 页'; }
+function currentPageText(){
+  const pair = VPAGES[state.page];
+  if(!pair){ return ''; }
+  return pair.a.no === pair.b.no ? (pair.a.no+' '+pair.a.name) : (pair.a.no+' ↔ '+pair.b.no+' · 无法匹配');
+}
+function activeChange(){
+  return state.changes.find(function(c){ return c.id === state.activeChangeId; }) || null;
+}
+function changeTone(c){
+  if(!c){ return 'accent'; }
+  if(c.status === 'confirmed'){ return 'danger'; }
+  if(c.status === 'false_positive' || c.status === 'ignored'){ return 'muted'; }
+  if(c.low){ return 'warn'; }
+  return 'accent';
+}
+function reviewCounts(items){
+  const out = {pending:0,confirmed:0,false_positive:0,ignored:0};
+  items.forEach(function(i){ out[i.status] = (out[i.status]||0)+1; });
+  return out;
+}
+function changeCounts(){
+  let done = 0;
+  state.changes.forEach(function(c){ if(c.status !== 'pending'){ done++; } });
+  return {total:state.changes.length,done:done};
+}
+function currentIssues(){
+  return state.packageMode === 'self' ? state.issues.filter(function(i){ return i.id === 'i5' || i.id === 'i6'; }) : state.issues;
+}
+function selectedIssue(){
+  if(!state.pkgSel || state.pkgSel.indexOf('i:') !== 0){ return null; }
+  return state.issues.find(function(i){ return i.id === state.pkgSel.slice(2); }) || null;
+}
+function selectedExpectedNo(){
+  return state.pkgSel && state.pkgSel.indexOf('e:') === 0 ? state.pkgSel.slice(2) : null;
+}
+function pageIndexForNo(no){
+  return PKG_PAGES.findIndex(function(p){ return p.no === no; });
+}
+function expectedIssue(no){
+  return state.issues.find(function(i){ return i.expectedNo === no; }) || null;
+}
+function expectedStatus(e){
+  const iss = expectedIssue(e.no);
+  if(iss){
+    if(iss.category === '缺失'){ return {label:iss.category,tone:'danger',issue:iss}; }
+    if(iss.category === '无法读取'){ return {label:iss.category,tone:'warn',issue:iss}; }
+    if(iss.category === '版次不一致'){ return {label:iss.category,tone:'warn',issue:iss}; }
+    if(iss.category === '图号重复'){ return {label:iss.category,tone:'danger',issue:iss}; }
+  }
+  return {label:'已匹配',tone:'ok',issue:null};
+}
+function matchedExpected(){
+  return EXPECTED.filter(function(e){
+    const st = expectedStatus(e);
+    return st.label !== '缺失' && st.label !== '无法读取';
+  });
+}
+function pkgCounts(){
+  if(state.packageMode === 'self'){
+    return {expected:'未提供',actual:17,matched:'—',abnormal:1,uncertain:1};
+  }
+  return {expected:18,actual:17,matched:14,abnormal:5,uncertain:2};
+}
+
+function viewStart(){
+  const recent = '云栖里二期 V1 ↔ V2 · 6 项文字变化 · 11月26日';
+  return '<main class="start">'
+    +'<header class="start-top">'
+    +'<span class="wordmark">图验</span><span class="wm-sub">DrawCheck</span>'
+    +offlinePill()
+    +'<div class="start-top-right">'+iconBtn('help','键盘与说明',ICON.help)+'</div>'
+    +'</header>'
+    +'<section class="start-main">'
+    +'<p class="start-kicker">云栖里二期住宅 · 施工图交付</p>'
+    +'<h1 class="start-title">图纸交付，先验一遍。</h1>'
+    +'<p class="start-sub">只回答两件事：这一版改了什么文字；应交的图是否齐全、一致。</p>'
+    +'<div class="entries">'
+    +'<button type="button" class="entry" data-action="start-version">'
+    +'<span><span class="entry-title">对照两个版本</span><span class="entry-desc">检查两版 PDF 的文字新增、删除和修改</span></span>'
+    +'<span class="entry-meta">V1 ↔ V2</span>'+ICON.arrow
+    +'</button>'
+    +'<button type="button" class="entry" data-action="start-package">'
+    +'<span><span class="entry-title">核验图纸包</span><span class="entry-desc">核对应有清单、实际图纸与图签是否一致</span></span>'
+    +'<span class="entry-meta">清单 + 实际包</span>'+ICON.arrow
+    +'</button>'
+    +'</div>'
+    +'</section>'
+    +'<footer class="start-foot">'
+    +'<button type="button" class="recent" data-action="recent"><span class="mono">最近</span><span>'+esc(recent)+'</span></button>'
+    +'<div class="start-foot-right"><button type="button" data-action="metrics">评测：未评测</button><span>v0.1 原型</span></div>'
+    +'</footer>'
+    +'</main>';
+}
+
+function subbar(title){
+  return '<header class="subbar">'
+    +iconBtn('start','返回开始',ICON.left)
+    +'<span class="subbar-title">'+esc(title)+'</span>'
+    +offlinePill()
+    +'<span class="subbar-spacer"></span>'
+    +'<button type="button" class="btn btn-text btn-sm" data-action="help">键盘与说明</button>'
+    +'</header>';
+}
+
+function fileSlot(key,label,f,emptyLabel){
+  if(!f){
+    return '<div class="file-slot" data-slot="'+key+'">'
+      +'<div class="slot-head"><span class="slot-label">'+esc(label)+'</span></div>'
+      +'<div class="empty-slot">'
+      +'<span class="slot-empty-icon">'+ICON.file+'</span>'
+      +'<button type="button" class="btn btn-secondary btn-sm" data-action="pick" data-slot="'+key+'">'+esc(emptyLabel)+'</button>'
+      +'<p>或将文件拖到这里</p>'
+      +'<button type="button" class="link-btn" data-action="use-demo" data-slot="'+key+'">使用演示文件</button>'
+      +'</div>'
+      +'</div>';
+  }
+  return '<div class="file-slot is-filled" data-slot="'+key+'">'
+    +'<div class="slot-head"><span class="slot-label">'+esc(label)+'</span>'+tag(f.demo?'演示文件':'已选择',f.demo?'neutral':'')+'</div>'
+    +'<div class="slot-file"><span class="file-icon">'+ICON.file+'</span>'
+    +'<div><p class="file-name">'+esc(f.name)+'</p><p class="file-meta">'+esc(f.meta)+'</p></div></div>'
+    +'<div class="slot-actions">'
+    +'<button type="button" class="btn btn-text btn-sm" data-action="pick" data-slot="'+key+'">更换</button>'
+    +'<button type="button" class="btn btn-text btn-sm" data-action="clear-slot" data-slot="'+key+'">移除</button>'
+    +'</div>'
+    +'</div>';
+}
+
+function viewImportVersion(){
+  const ready = !!(state.files.v1 && state.files.v2);
+  return '<div class="page">'
+    +subbar('新建版本对照')
+    +'<div class="form-wrap">'
+    +'<p class="eyebrow">版本对照 · V1 → V2</p>'
+    +'<h1 class="page-title">导入两个版本</h1>'
+    +'<p class="page-sub">按图号优先匹配页面，逐页提取文字层并生成文字变化候选。扫描页会尝试 OCR，失败时标记为“无法读取”。</p>'
+    +'<div class="file-grid">'
+    +fileSlot('v1','V1 · 旧版',state.files.v1,'选择 V1 PDF')
+    +fileSlot('v2','V2 · 新版',state.files.v2,'选择 V2 PDF')
+    +'</div>'
+    +'<p class="hint" style="margin-top:12px">当前为离线演示：文件信息可以更换，处理结果来自预置样本，不解析本地文件。</p>'
+    +'<div class="form-actions">'
+    +'<button type="button" class="btn btn-primary" data-action="begin-version"'+(ready?'':' disabled')+'>开始对照</button>'
+    +'<button type="button" class="btn btn-text" data-action="start">取消</button>'
+    +'<span class="action-note">'+(ready?'两个文件已就绪':'需要两个 PDF 才能开始')+'</span>'
+    +'</div>'
+    +'</div>'
+    +'</div>';
+}
+
+function viewImportPackage(){
+  const reconcile = state.packageMode === 'reconcile';
+  const ready = state.files.pkg && (!reconcile || state.files.expected);
+  return '<div class="page">'
+    +subbar('新建交包核验')
+    +'<div class="form-wrap">'
+    +'<p class="eyebrow">交包核验 · 两种模式</p>'
+    +'<h1 class="page-title">核对应有清单与实际图纸</h1>'
+    +'<p class="page-sub">选择一种模式。两种模式检查的范围不同，按钮名称会跟随模式变化，不使用模糊的“开始分析”。</p>'
+    +'<div class="mode-grid">'
+    +'<button type="button" class="mode-opt" data-action="set-mode" data-mode="reconcile" aria-pressed="'+(reconcile?'true':'false')+'">'
+    +'<span class="mode-title">完整对账</span>'
+    +'<span class="mode-desc">应有清单 + 实际图纸包。检查缺失、未登记、重复、版次与图签一致性。</span>'
+    +'<span class="mode-bound">缺失结论会注明清单来源行</span>'
+    +'</button>'
+    +'<button type="button" class="mode-opt" data-action="set-mode" data-mode="self" aria-pressed="'+(!reconcile?'true':'false')+'">'
+    +'<span class="mode-title">自洽检查</span>'
+    +'<span class="mode-desc">仅实际图纸包。检查包内重复、格式与图签字段，不判断是否少交。</span>'
+    +'<span class="mode-bound">不能判断图纸完整性</span>'
+    +'</button>'
+    +'</div>'
+    +'<div class="file-grid'+(reconcile?'':' one')+'" style="margin-top:18px">'
+    +(reconcile?fileSlot('expected','应有清单',state.files.expected,'选择 CSV / XLSX'):'')
+    +fileSlot('pkg','实际图纸包',state.files.pkg,'选择 PDF / ZIP')
+    +'</div>'
+    +'<div class="boundary-line'+(reconcile?'':' warn')+'"><span class="b-dot" aria-hidden="true"></span><span>'
+    +(reconcile?'缺少应有清单时不能使用“缺失图纸”结论。无法读取的图签只进入“待确认”。':'未提供应有清单，不能判断是否少交图纸。')
+    +'</span></div>'
+    +'<p class="hint" style="margin-top:10px">当前为离线演示：文件信息可以更换，处理结果来自预置样本，不解析本地文件。</p>'
+    +'<div class="form-actions">'
+    +'<button type="button" class="btn btn-primary" data-action="begin-package"'+(ready?'':' disabled')+'>'+(reconcile?'开始完整对账':'开始自洽检查')+'</button>'
+    +'<button type="button" class="btn btn-text" data-action="start">取消</button>'
+    +'<span class="action-note">'+(ready?'文件已就绪':(reconcile?'需要应有清单和实际图纸包':'需要实际图纸包'))+'</span>'
+    +'</div>'
+    +'</div>'
+    +'</div>';
+}
+
+function viewProcessing(){
+  const version = state.view === 'processingVersion';
+  return '<div class="process"><div class="process-inner">'
+    +'<div class="process-head">'
+    +'<p class="eyebrow">离线演示 · 预置提取结果</p>'
+    +'<h1 class="process-title">'+(version?'正在对照两个版本':'正在核验图纸包')+'</h1>'
+    +'<p class="process-sub">'+(version
+      ? esc(state.files.v1?state.files.v1.name:'v1.pdf')+' · 7 页 / '+esc(state.files.v2?state.files.v2.name:'v2.pdf')+' · 7 页'
+      : (state.packageMode==='reconcile'?'应有清单 18 行 / 实际包 4 个 PDF · 17 页':'实际包 4 个 PDF · 17 页 / 未提供应有清单'))+'</p>'
+    +'</div>'
+    +'<ol class="steps" id="procSteps">'
+    +(version ? [
+      ['读取文件','v1.pdf 与 v2.pdf 均已载入'],
+      ['页面匹配','等待开始'],
+      ['文字提取','等待开始'],
+      ['差异计算','等待开始'],
+      ['整理清单','等待开始']
+    ] : [
+      ['读取文件',state.packageMode==='reconcile'?'应有清单 18 行 · 实际包 17 页':'实际包 17 页 · 未提供清单'],
+      ['图签提取','等待开始'],
+      [state.packageMode==='reconcile'?'三向匹配':'包内关系整理','等待开始'],
+      ['规则校验','等待开始'],
+      [state.packageMode==='reconcile'?'汇总问题':'汇总包内问题','等待开始']
+    ]).map(function(s,i){
+      return '<li class="step" data-step="'+i+'"><span class="step-index">'+pad2(i+1)+'</span><div><p class="step-title">'+s[0]+'</p><p class="step-detail">'+esc(s[1])+'</p></div><span class="step-state">等待</span></li>';
+    }).join('')
+    +'</ol>'
+    +'<div class="process-foot"><span class="process-note">只显示真实阶段与当前文件，不使用虚假进度。</span><button type="button" class="btn btn-text" data-action="cancel-process">取消</button></div>'
+    +'</div></div>';
+}
+
+function paneHTML(version){
+  const v = version === 'v1' ? 'v1' : 'v2';
+  const pair = VPAGES[state.page];
+  const p = v === 'v1' ? pair.a : pair.b;
+  const c = activeChange();
+  let highlight = null;
+  if(c && c.page === state.page){
+    if(v === 'v1' && c.oldText){ highlight = c.oldBox; }
+    if(v === 'v2' && c.newText){ highlight = c.newBox; }
+  }
+  const tags = [];
+  if(state.page === 6){ tags.push(tag('无法匹配','warn')); }
+  if(state.page === 4 && v === 'v2'){ tags.push(tag('日期无法读取','warn')); }
+  const svg = sheetSVG(p,{highlight:highlight,tone:changeTone(c)});
+  return '<section class="pane" aria-label="'+(v==='v1'?'V1 旧版图纸':'V2 新版图纸')+'">'
+    +'<header class="pane-head"><span class="pane-version">'+v.toUpperCase()+'</span><span class="pane-file">'+esc(state.files[v].name)+'</span>'
+    +tags.join('')
+    +'<span class="pane-page">第 '+(state.page+1)+' / 7 页</span></header>'
+    +'<div class="pane-body">'+svg+'</div>'
+    +'</section>';
+}
+
+function railListHTML(){
+  const all = state.changes;
+  const visible = all.filter(function(c){
+    if(state.filter === 'pending'){ return c.status === 'pending'; }
+    if(state.filter === 'done'){ return c.status !== 'pending'; }
+    return true;
+  });
+  if(!visible.length){
+    return '<div class="rail-empty">没有符合当前筛选的变化。<br><button type="button" class="link-btn" data-action="filter" data-filter="all">显示全部</button></div>';
+  }
+  return visible.map(function(c){
+    const oldTxt = c.oldText || '无';
+    const newTxt = c.newText || '无';
+    return '<button type="button" class="change" data-action="change" data-change-id="'+c.id+'" aria-current="'+(c.id===state.activeChangeId?'true':'false')+'">'
+      +'<span class="change-top"><span class="change-page">P'+(c.page+1)+'</span><span class="change-sheet">'+esc(c.sheet)+'</span><span class="change-type">'+TYPE[c.type]+'</span><span class="change-status">'+statusChip(c.status)+'</span></span>'
+      +'<span class="change-vals">'
+      +(c.oldText?'<span class="cv-old" title="'+esc(oldTxt)+'">'+esc(oldTxt)+'</span>':'<span class="cv-none">无</span>')
+      +'<span class="cv-arrow">→</span>'
+      +(c.newText?'<span class="cv-new" title="'+esc(newTxt)+'">'+esc(newTxt)+'</span>':'<span class="cv-none">无</span>')
+      +'</span>'
+      +'</button>';
+  }).join('');
+}
+
+function railHTML(){
+  const counts = changeCounts();
+  const pending = state.changes.filter(function(c){ return c.status === 'pending'; }).length;
+  const done = counts.total - pending;
+  return '<aside class="rail" id="rail" aria-label="变化清单">'
+    +'<div class="rail-head"><span class="rail-title">文字变化</span><span class="rail-count">'+counts.total+'</span>'
+    +'<button type="button" class="icon-btn" data-action="toggle-rail" aria-label="收起变化清单">'+ICON.right+'</button></div>'
+    +'<div class="rail-tools" role="group" aria-label="筛选复核状态">'
+    +'<button type="button" class="filter" data-action="filter" data-filter="all" aria-pressed="'+(state.filter==='all'?'true':'false')+'">全部 '+counts.total+'</button>'
+    +'<button type="button" class="filter" data-action="filter" data-filter="pending" aria-pressed="'+(state.filter==='pending'?'true':'false')+'">待复核 '+pending+'</button>'
+    +'<button type="button" class="filter" data-action="filter" data-filter="done" aria-pressed="'+(state.filter==='done'?'true':'false')+'">已处理 '+done+'</button>'
+    +'</div>'
+    +'<div class="change-list" id="changeList">'+railListHTML()+'</div>'
+    +'<div class="rail-notes"><p class="rail-notes-label">页面提示</p>'
+    +'<button type="button" class="note-link" data-action="note-page" data-page="0"><span class="dot" aria-hidden="true"></span>P1 · 未发现文字差异</button>'
+    +'<button type="button" class="note-link warn" data-action="note-page" data-page="4"><span class="dot" aria-hidden="true"></span>P5 · 图签日期无法读取</button>'
+    +'<button type="button" class="note-link warn" data-action="note-page" data-page="6"><span class="dot" aria-hidden="true"></span>P7 · 页面无法匹配</button>'
+    +'</div>'
+    +'<div class="rail-foot">J / K 切换 · C 确认 · F 误报 · I 忽略 · N 备注</div>'
+    +'</aside>';
+}
+
+function railTabHTML(){
+  const n = state.changes.length;
+  return '<aside class="rail rail-tab" aria-label="变化清单已收起"><button type="button" data-action="toggle-rail">变化 '+n+'</button></aside>';
+}
+
+function progressMarkup(){
+  const c = changeCounts();
+  return '已复核 <b>'+c.done+'</b> / '+c.total;
+}
+
+function changeTitle(c){
+  if(!c){ return ''; }
+  if(c.type === 'added'){ return '新增文字：'+c.newText; }
+  if(c.type === 'removed'){ return '删除文字：'+c.oldText; }
+  return (c.field||'文字')+'：'+c.oldText+' → '+c.newText;
+}
+
+function changeCrop(version,c){
+  const v = version === 'v1' ? 'v1' : 'v2';
+  const p = v === 'v1' ? VPAGES[c.page].a : VPAGES[c.page].b;
+  const hasText = v === 'v1' ? !!c.oldText : !!c.newText;
+  const box = v === 'v1' ? (c.oldBox || c.newBox) : (c.newBox || c.oldBox);
+  const cb = cropBox(box);
+  const svg = sheetSVG(p,{viewBox:cb,highlight:hasText?box:null,tone:changeTone(c)});
+  const value = v === 'v1' ? (c.oldText || '无') : (c.newText || '无');
+  const label = v === 'v1' ? 'V1 · 旧值' : 'V2 · 新值';
+  return '<figure class="crop"><figcaption title="'+esc(label+' '+value)+'">'+esc(label+' '+shortText(value,16))+'</figcaption>'
+    +'<div class="crop-frame">'+svg+'</div>'
+    +'<p class="crop-value" title="'+esc(value)+'">'+esc(shortText(value,22))+'</p></figure>';
+}
+
+function reviewControls(scope,id,status){
+  const order = ['pending','confirmed','false_positive','ignored'];
+  return '<div class="segmented" role="group" aria-label="复核状态">'
+    +order.map(function(k){
+      const s = STATUS[k];
+      return '<button type="button" class="seg-btn" data-action="review" data-scope="'+scope+'" data-id="'+esc(id)+'" data-status="'+k+'" aria-pressed="'+(status===k?'true':'false')+'"><span class="dot" aria-hidden="true"></span>'+s.label+'</button>';
+    }).join('')
+    +'</div>';
+}
+
+function noteBlock(scope,id,note){
+  if(!state.noteOpen){ return ''; }
+  return '<div class="note-editor"><textarea id="noteField" placeholder="备注按需填写；可写下来源、判断依据或需要设计院补充的内容。">'+esc(note)+'</textarea>'
+    +'<div class="note-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="save-note" data-scope="'+scope+'" data-id="'+esc(id)+'">保存备注</button>'
+    +'<span class="hint">Ctrl / ⌘ + Enter 保存</span></div></div>';
+}
+
+function evidenceHTML(){
+  const c = activeChange();
+  const note = PAGE_NOTES[state.page] || null;
+  if(!state.evidenceOpen){
+    const summary = c ? (changeTitle(c)) : (note ? note.title : currentPageText());
+    return '<section class="evidence collapsed"><div class="evidence-bar"><span class="ev-label">变化证据</span><span class="ev-summary">'+esc(shortText(summary,44))+' · 已收起</span>'
+      +'<div class="ev-bar-right"><button type="button" class="btn btn-text btn-sm" data-action="toggle-evidence">展开</button></div></div></section>';
+  }
+  if(!c){
+    if(state.page === 0){
+      return '<section class="evidence"><div class="evidence-bar"><span class="ev-label">本页证据</span><span class="ev-summary">P1 · 未发现文字差异</span><div class="ev-bar-right"><button type="button" class="btn btn-text btn-sm" data-action="toggle-evidence">收起</button></div></div>'
+        +'<div class="page-notice"><div class="empty-proof"><p class="empty-title">本页未发现文字差异</p><p>两版文字层比对没有新增、删除或修改。这个结论只代表文字，不代表图形没有变化。</p></div></div></section>';
+    }
+    if(note){
+      return '<section class="evidence"><div class="evidence-bar"><span class="ev-label">页面提示</span><span class="ev-summary">P'+(state.page+1)+' · '+esc(note.title)+'</span><div class="ev-bar-right"><button type="button" class="btn btn-text btn-sm" data-action="toggle-evidence">收起</button></div></div>'
+        +'<div class="page-notice">'+tag(note.tone==='warn'?'无法确定':'页面状态',note.tone==='warn'?'warn':'neutral')
+        +'<h3>'+esc(note.title)+'</h3><p>'+esc(note.text)+'</p>'
+        +(note.tone==='warn'?'<p class="sub">该提示不进入文字变化清单，也不会被计为“字段缺失”。</p>':'')
+        +'</div></section>';
+    }
+    return '<section class="evidence"><div class="evidence-bar"><span class="ev-label">变化证据</span><span class="ev-summary">'+esc(currentPageText())+'</span><div class="ev-bar-right"><button type="button" class="btn btn-text btn-sm" data-action="toggle-evidence">收起</button></div></div>'
+      +'<div class="empty-proof"><p class="empty-title">选择右侧的一条变化查看证据</p><p>点击后，两版会同步定位，并在这里显示旧版与新版的局部证据。</p></div></section>';
+  }
+  return '<section class="evidence"><div class="evidence-bar">'
+    +'<span class="ev-label">变化证据</span>'
+    +'<span class="ev-summary">P'+(c.page+1)+' · '+esc(c.sheet)+' · '+esc(c.rule)+' · 置信度 '+c.conf.toFixed(2)+'</span>'
+    +'<div class="ev-bar-right"><button type="button" class="btn btn-text btn-sm" data-action="toggle-evidence">收起</button></div></div>'
+    +'<div class="evidence-body">'
+    +'<div class="crops">'+changeCrop('v1',c)+changeCrop('v2',c)+'</div>'
+    +'<div class="ev-copy">'
+    +(note && note.tone==='warn' ? '<div class="page-note"><span class="dot" aria-hidden="true"></span><span>本页图签日期区域无法读取，未参与日期判断。</span></div>' : '')
+    +'<p class="ev-title">'+esc(changeTitle(c))+'</p>'
+    +'<p class="ev-explain">'+esc(c.explain)+'</p>'
+    +'<div class="ev-meta"><span>规则 '+esc(c.rule)+' · '+esc(c.ruleName)+'</span><span>置信度 '+c.conf.toFixed(2)+'</span>'+(c.low?'<span class="flag">配对不确定，建议逐字核对</span>':'')+'</div>'
+    +'<div class="ev-actions">'+reviewControls('change',c.id,c.status)
+    +'<button type="button" class="note-toggle" data-action="toggle-note">'+ICON.note+'备注</button>'
+    +'<span class="saved-line">'+esc(saveLine())+'</span></div>'
+    +noteBlock('change',c.id,c.note)
+    +'</div></div></section>';
+}
+
+function viewCompare(){
+  const rail = state.railOpen ? railHTML() : railTabHTML();
+  return '<div class="workbench'+(state.immersive?' immersive':'')+'">'
+    +'<header class="appbar">'
+    +'<div class="appbar-left">'
+    +iconBtn('start','返回开始',ICON.left)
+    +'<span class="brandmark">图验</span><span class="crumb">云栖里二期 · 版本对照</span>'
+    +(state.immersive?'<button type="button" class="btn btn-text btn-sm" data-action="immersive">退出沉浸</button>':'')
+    +'</div>'
+    +'<p class="scope">本页仅检查文字变化，不检查图形变化。</p>'
+    +'<div class="appbar-right">'
+    +offlinePill()
+    +'<span class="review-count" id="progressText">'+progressMarkup()+'</span>'
+    +(state.immersive?'':'<button type="button" class="btn btn-primary btn-sm" data-action="report">生成报告</button>')
+    +(state.immersive?'':iconBtn('help','键盘与说明',ICON.help))
+    +(state.immersive?'':'<button type="button" class="btn btn-text btn-sm" data-action="menu" aria-label="更多">···</button>')
+    +'</div>'
+    +'</header>'
+    +'<div class="compare-body '+(state.railOpen?'rail-open':'rail-closed')+'">'
+    +'<div class="stage">'
+    +'<div class="stagebar">'
+    +'<div class="page-switch"><button type="button" data-action="page-prev" aria-label="上一页"'+(state.page===0?' disabled':'')+'>'+ICON.left+'</button>'
+    +'<span class="page-label" data-page-label>'+pageLabel(state.page)+'</span>'
+    +'<button type="button" data-action="page-next" aria-label="下一页"'+(state.page===6?' disabled':'')+'>'+ICON.right+'</button>'
+    +'<span class="page-name" data-page-name>'+esc(currentPageText())+'</span></div>'
+    +'<div class="stagebar-right">'
+    +'<button type="button" class="rail-open-btn" data-action="toggle-rail">变化 '+state.changes.length+'</button>'
+    +'<span class="progress" id="stageProgress">'+progressMarkup()+'</span>'
+    +'<button type="button" class="btn btn-text btn-sm" data-action="immersive">'+(state.immersive?'退出沉浸':'沉浸')+'</button>'
+    +'</div>'
+    +'</div>'
+    +'<div class="panes" id="panes">'+paneHTML('v1')+paneHTML('v2')+'</div>'
+    +'<div id="evidenceWrap">'+evidenceHTML()+'</div>'
+    +'</div>'
+    +rail
+    +'<button type="button" class="rail-scrim" data-action="toggle-rail" aria-label="关闭变化清单" tabindex="-1"></button>'
+    +'</div>'
+    +'</div>';
+}
+
+function pkgRowsHTMLForExpected(){
+  let html = '';
+  let lastDisc = '';
+  EXPECTED.forEach(function(e){
+    if(e.disc !== lastDisc){
+      lastDisc = e.disc;
+      html += '<p class="group-label">'+esc(lastDisc)+'</p>';
+    }
+    const st = expectedStatus(e);
+    html += '<button type="button" class="pkg-row" data-action="pkg-row" data-key="e:'+esc(e.no)+'" aria-current="'+(isPkgRowActive('e:'+e.no)?'true':'false')+'">'
+      +'<span class="pkg-row-top"><span class="pkg-row-no">'+esc(e.no)+'</span>'+'<span class="status tone-'+st.tone+'"><span class="dot" aria-hidden="true"></span>'+st.label+'</span></span>'
+      +'<span class="pkg-row-name">'+esc(e.name)+'</span>'
+      +'<span class="pkg-row-sub">清单第 '+e.row+' 行'+(st.issue?' · '+esc(st.issue.rule):'')+'</span>'
+      +'</button>';
+  });
+  return html;
+}
+function pkgRowsHTMLForActual(){
+  let html = '';
+  let lastFile = '';
+  PKG_PAGES.forEach(function(p,i){
+    if(p.file !== lastFile){
+      lastFile = p.file;
+      html += '<p class="group-label">'+esc(lastFile)+'</p>';
+    }
+    const iss = state.issues.find(function(x){ return x.id==='i5' && x.page===i; }) || state.issues.find(function(x){ return x.id==='i6' && x.page===i; });
+    const label = i===4 ? {text:'图号重复',tone:'danger'} : (i===8 ? {text:'无法读取',tone:'warn'} : {text:'图签可读',tone:'neutral'});
+    html += '<button type="button" class="pkg-row" data-action="pkg-row" data-key="p:'+i+'" aria-current="'+(isPkgRowActive('p:'+i)?'true':'false')+'">'
+      +'<span class="pkg-row-top"><span class="pkg-row-no">'+esc(p.no)+'</span><span class="status tone-'+label.tone+'"><span class="dot" aria-hidden="true"></span>'+label.text+'</span></span>'
+      +'<span class="pkg-row-name">'+esc(p.name)+'</span>'
+      +'<span class="pkg-row-sub">第 '+(i+1)+' / 17 页</span>'
+      +'</button>';
+  });
+  return html;
+}
+function pkgRowsHTMLForIssues(){
+  return currentIssues().map(function(i){
+    return '<button type="button" class="pkg-row" data-action="pkg-row" data-key="i:'+i.id+'" aria-current="'+(isPkgRowActive('i:'+i.id)?'true':'false')+'">'
+      +'<span class="pkg-row-top"><span class="pkg-row-no">'+esc(i.sheet)+'</span>'+tag(i.category,i.tone)+'</span>'
+      +'<span class="pkg-row-name">'+esc(i.name)+'</span>'
+      +'<span class="pkg-row-sub">'+esc(i.rule)+' · <span data-issue-status="'+i.id+'">'+STATUS[i.status].label+'</span></span>'
+      +'</button>';
+  }).join('');
+}
+function isPkgRowActive(key){
+  if(key.indexOf('i:')===0){
+    const id = key.slice(2);
+    const iss = state.issues.find(function(x){ return x.id===id; });
+    if(state.pkgSel === key){ return true; }
+    return !!(state.pkgSel && state.pkgSel.indexOf('p:')===0 && iss && iss.page === state.pkgPage);
+  }
+  if(key.indexOf('e:')===0){
+    const no = key.slice(2);
+    if(state.pkgSel === key){ return true; }
+    const iss = selectedIssue();
+    if(iss && iss.expectedNo === no){ return true; }
+    if(state.pkgSel && state.pkgSel.indexOf('p:')===0){
+      const page = PKG_PAGES[state.pkgPage];
+      return !!(page && page.no === no);
+    }
+    return false;
+  }
+  if(key.indexOf('p:')===0){
+    const i = Number(key.slice(2));
+    if(state.pkgSel === key){ return true; }
+    const iss = selectedIssue();
+    return !!(iss && iss.page === i);
+  }
+  return false;
+}
+function pkgListHTML(){
+  const issueView = state.pkgFilter === 'issues';
+  let body;
+  if(issueView){ body = pkgRowsHTMLForIssues(); }
+  else if(state.packageMode === 'reconcile'){ body = pkgRowsHTMLForExpected(); }
+  else { body = pkgRowsHTMLForActual(); }
+  const dirCount = state.packageMode === 'reconcile' ? EXPECTED.length : PKG_PAGES.length;
+  return '<div class="pkg-list-head"><span class="list-title">'+(issueView?'问题':(state.packageMode==='reconcile'?'应有图纸目录':'实际图纸目录'))+'</span>'
+    +'<div class="mini-filters"><button type="button" class="mini-filter" data-action="pkg-filter" data-filter="dir" aria-pressed="'+(!issueView?'true':'false')+'">目录 '+dirCount+'</button>'
+    +'<button type="button" class="mini-filter" data-action="pkg-filter" data-filter="issues" aria-pressed="'+(issueView?'true':'false')+'">问题 '+currentIssues().length+'</button></div></div>'
+    +'<div class="pkg-list-body" id="pkgListBody">'+body+'</div>';
+}
+function pkgSummary(){
+  const c = pkgCounts();
+  function stat(label,value,unit,isText,title){
+    return '<div class="stat"'+(title?' title="'+esc(title)+'"':'')+'><span class="stat-label">'+label+'</span><span class="stat-value'+(isText?' is-text':'')+'">'+esc(String(value))+(unit?'<span class="stat-unit">'+unit+'</span>':'')+'</span></div>';
+  }
+  return '<div class="summary">'
+    +stat('应有',c.expected,'张',state.packageMode==='self')
+    +stat('实收',c.actual,'页',false)
+    +stat('匹配',c.matched,'张',state.packageMode==='self','已找到对应页面的图号；其中可能仍带有其他问题')
+    +stat('异常',c.abnormal,'项',false)
+    +stat('待确认',c.uncertain,'项',false)
+    +'</div>';
+}
+function pkgBoundary(){
+  if(state.packageMode === 'self'){
+    return '<div class="pkg-boundary warn"><span class="b-dot" aria-hidden="true"></span><span>未提供应有清单，不能判断是否少交图纸。</span><span class="boundary-sep">·</span><span>完整性：未检查</span></div>';
+  }
+  return '<div class="pkg-boundary"><span class="b-dot" aria-hidden="true"></span><span>匹配依据：图号优先，图名次之。无法读取的图签不计为缺失。</span><span class="boundary-sep">·</span><span>缺失结论注明《应有清单》来源行</span></div>';
+}
+function viewerTags(){
+  const iss = selectedIssue();
+  if(iss){ return tag(iss.category,iss.tone); }
+  if(state.packageMode === 'self'){
+    const i = state.pkgPage;
+    if(i===4){ return tag('图号重复','danger'); }
+    if(i===8){ return tag('无法读取','warn'); }
+    return tag('图签可读','neutral');
+  }
+  const page = PKG_PAGES[state.pkgPage];
+  const e = EXPECTED.find(function(x){ return x.no === page.no; });
+  if(!e){ return tag('未登记','danger'); }
+  return tag('已匹配','ok');
+}
+function viewerHTML(){
+  const iss = selectedIssue();
+  if(iss && iss.page == null){
+    return '<div class="viewer-head"><span class="viewer-file">实际图纸包 · 未找到</span><div class="viewer-tags">'+tag('缺失','danger')+'</div></div>'
+      +'<div class="viewer-empty">'+ICON.file
+      +'<strong>未找到该图纸</strong>'
+      +'<p>在 4 个 PDF、共 17 页中没有找到 '+esc(iss.sheet)+'。缺失结论来自'+esc(iss.source)+'。</p>'
+      +'<p>不显示空白图纸：这是“未找到”，不是“图纸为空”。</p>'
+      +'<p class="files">检索范围：建施.pdf · 结施.pdf · 给施.pdf · 电施.pdf</p>'
+      +'</div>';
+  }
+  const i = state.pkgPage;
+  const page = PKG_PAGES[i];
+  const highlight = (iss && iss.page === i) ? iss.box : null;
+  const tone = iss ? iss.tone : 'accent';
+  return '<div class="viewer-head">'
+    +'<div class="page-switch"><button type="button" data-action="pkg-page-prev" aria-label="上一页"'+(i===0?' disabled':'')+'>'+ICON.left+'</button>'
+    +'<span class="page-label">第 '+(i+1)+' / 17 页</span>'
+    +'<button type="button" data-action="pkg-page-next" aria-label="下一页"'+(i===16?' disabled':'')+'>'+ICON.right+'</button></div>'
+    +'<span class="viewer-file">'+esc(page.file)+' · '+esc(page.no)+' '+esc(page.name)+'</span>'
+    +'<div class="viewer-tags">'+viewerTags()+'</div></div>'
+    +'<div class="viewer-body">'+sheetSVG(page,{highlight:highlight,tone:tone})+'</div>';
+}
+function issuePanelHTML(i){
+  return '<div class="pkg-ev-kicker"><span class="tag tone-'+i.tone+'">'+esc(i.category)+'</span><span class="mono" style="font-size:10px;color:var(--ink-3)">'+esc(i.rule)+'</span></div>'
+    +'<h2 class="pkg-ev-title">'+esc(i.title)+'</h2>'
+    +'<dl class="kv"><div><dt>期望</dt><dd>'+esc(i.expected)+'</dd></div>'
+    +'<div><dt>实际</dt><dd>'+esc(i.actual)+'</dd></div>'
+    +'<div><dt>来源</dt><dd>'+esc(i.source)+'</dd></div>'
+    +(i.page!=null?'<div><dt>证据</dt><dd class="mono">第 '+(i.page+1)+' / 17 页 · 图签区域</dd></div>':'<div><dt>证据</dt><dd>实际包 17 页检索结果</dd></div>')
+    +'</dl>'
+    +'<p class="ev-explain">'+esc(i.message)+'</p>'
+    +'<div class="ev-actions">'+reviewControls('issue',i.id,i.status)
+    +'<button type="button" class="note-toggle" data-action="toggle-note">'+ICON.note+'备注</button></div>'
+    +'<span class="saved-line">'+esc(saveLine())+'</span>'
+    +noteBlock('issue',i.id,i.note);
+}
+function matchedPanelHTML(e,page){
+  const iss = expectedIssue(e.no);
+  return '<div class="pkg-ev-kicker"><span class="tag tone-ok">已匹配</span><span class="mono" style="font-size:10px;color:var(--ink-3)">三向一致</span></div>'
+    +'<h2 class="pkg-ev-title">'+esc(e.no)+' '+esc(e.name)+'</h2>'
+    +'<dl class="kv"><div><dt>清单</dt><dd>'+esc(e.no)+' · 第 '+e.row+' 行 · 版次 '+esc(e.rev||'—')+'</dd></div>'
+    +'<div><dt>文件</dt><dd>'+esc(page.file)+' · 第 '+(state.pkgPage+1)+' / 17 页</dd></div>'
+    +'<div><dt>图签</dt><dd>'+esc(page.no)+' · '+esc(page.name)+' · 版次 '+esc(page.rev)+' · '+esc(page.date)+'</dd></div>'
+    +'<div><dt>依据</dt><dd>归一化图号一致</dd></div></dl>'
+    +'<p class="ev-explain">清单、实际文件与图签的图号一致。该结论不判断设计内容。</p>'
+    +(iss?'<button type="button" class="issue-open" data-action="pkg-open-issue" data-id="'+iss.id+'">该图号另有提示：'+esc(iss.category)+' →</button>':'')
+    +'<p class="review-none">本页无需人工复核。</p>';
+}
+function selfPanelHTML(page){
+  return '<div class="pkg-ev-kicker"><span class="tag tone-neutral">包内自洽</span><span class="mono" style="font-size:10px;color:var(--ink-3)">未使用应有清单</span></div>'
+    +'<h2 class="pkg-ev-title">'+esc(page.no)+' '+esc(page.name)+'</h2>'
+    +'<dl class="kv"><div><dt>图号</dt><dd>'+esc(page.no)+'</dd></div>'
+    +'<div><dt>图名</dt><dd>'+esc(page.name)+'</dd></div>'
+    +'<div><dt>版次</dt><dd>'+esc(page.rev)+'</dd></div>'
+    +'<div><dt>日期</dt><dd>'+esc(page.date)+'</dd></div></dl>'
+    +'<p class="ev-explain">图签可读，包内未发现重复。因未提供应有清单，不能判断这张图是否应该存在，也不能判断是否少交。</p>'
+    +'<p class="review-none">完整性：未检查。</p>';
+}
+function pkgEvidenceHTML(){
+  const iss = selectedIssue();
+  if(iss){ return issuePanelHTML(iss); }
+  const page = PKG_PAGES[state.pkgPage];
+  if(state.packageMode === 'self'){ return selfPanelHTML(page); }
+  const e = EXPECTED.find(function(x){ return x.no === page.no; });
+  if(e){ return matchedPanelHTML(e,page); }
+  return '<div class="pkg-ev-kicker"><span class="tag tone-danger">未登记</span><span class="mono" style="font-size:10px;color:var(--ink-3)">PKG-002</span></div>'
+    +'<h2 class="pkg-ev-title">'+esc(page.no)+' '+esc(page.name)+'</h2>'
+    +'<dl class="kv"><div><dt>实际</dt><dd>'+esc(page.no)+' '+esc(page.name)+' · 第 '+(state.pkgPage+1)+' / 17 页</dd></div><div><dt>清单</dt><dd>未登记该图号</dd></div></dl>'
+    +'<p class="ev-explain">包内存在该图号，但《应有清单》没有登记。请确认是清单遗漏，还是误交。</p>';
+}
+function viewPackage(){
+  const reviewed = currentIssues().filter(function(i){ return i.status !== 'pending'; }).length;
+  return '<div class="pkg">'
+    +'<header class="appbar">'
+    +'<div class="appbar-left">'+iconBtn('start','返回开始',ICON.left)+'<span class="brandmark">图验</span><span class="crumb">云栖里二期 · 交包核验</span><span class="mode-label">'+(state.packageMode==='reconcile'?'完整对账':'自洽检查')+'</span></div>'
+    +'<p class="scope">'+(state.packageMode==='reconcile'?'核对清单、实际文件与图签的一致性。':'仅检查包内重复、格式与图签字段。')+'</p>'
+    +'<div class="appbar-right">'+offlinePill()+'<span class="review-count" id="pkgReview">已复核 '+reviewed+' / '+currentIssues().length+'</span>'
+    +'<button type="button" class="btn btn-primary btn-sm" data-action="report">生成报告</button>'
+    +iconBtn('help','键盘与说明',ICON.help)
+    +'<button type="button" class="btn btn-text btn-sm" data-action="menu" aria-label="更多">···</button></div>'
+    +'</header>'
+    +pkgSummary()
+    +pkgBoundary()
+    +'<div class="pkg-body">'
+    +'<aside class="pkg-list">'+pkgListHTML()+'</aside>'
+    +'<section class="pkg-view" id="pkgViewer">'+viewerHTML()+'</section>'
+    +'<aside class="pkg-ev" id="pkgEvidence">'+pkgEvidenceHTML()+'</aside>'
+    +'</div>'
+    +'</div>';
+}
+
+function reportMeta(items){
+  return '<div class="meta-grid">'+items.map(function(it){
+    return '<div class="meta-item"><span class="meta-label">'+esc(it[0])+'</span><span class="meta-value'+(it[2]?' mono':'')+'">'+esc(it[1])+'</span></div>';
+  }).join('')+'</div>';
+}
+function exportErrorHTML(){
+  const keep = state.storageOk ? '复核记录仍保存在本机。' : '复核记录仅保留在本次会话。';
+  return '<div class="export-error" id="exportError" role="alert" tabindex="-1">'+ICON.warn
+    +'<div><strong>导出失败</strong><br>离线演示环境未连接导出服务，未生成文件。'+keep+'可连接本地服务后重试，或使用浏览器打印另存 PDF。'
+    +'<br><button type="button" class="retry" data-action="export">重试导出</button></div></div>';
+}
+function versionReportHTML(){
+  const counts = reviewCounts(state.changes);
+  const modified = state.changes.filter(function(c){ return c.type==='modified'; }).length;
+  const added = state.changes.filter(function(c){ return c.type==='added'; }).length;
+  const removed = state.changes.filter(function(c){ return c.type==='removed'; }).length;
+  const rows = state.changes.map(function(c){
+    return '<tr><td class="mono">P'+(c.page+1)+'</td><td class="mono">'+esc(c.sheet)+'</td><td>'+TYPE[c.type]+'</td>'
+      +'<td class="'+(c.oldText?'cell-old':'cell-none')+'">'+(c.oldText?esc(c.oldText):'无')+'</td>'
+      +'<td class="'+(c.newText?'cell-new':'cell-none')+'">'+(c.newText?esc(c.newText):'无')+'</td>'
+      +'<td>'+statusChip(c.status)+(c.note?'<span class="cell-note">备注：'+esc(c.note)+'</span>':'')+'</td></tr>';
+  }).join('');
+  return '<div class="report-body">'
+    +'<p class="report-kicker">版本对照 · 离线演示数据</p>'
+    +'<h1 class="report-title">《图纸文本变更清单》</h1>'
+    +'<p class="report-sub">云栖里二期住宅 · 施工图交付复核</p>'
+    +reportMeta([
+      ['项目','云栖里二期住宅 · 施工图交付'],
+      ['V1 文件',state.files.v1?state.files.v1.name:'—'],
+      ['V2 文件',state.files.v2?state.files.v2.name:'—'],
+      ['比对时间','2026-11-26 16:30'],
+      ['规则版本','v1（演示）'],
+      ['评测','未评测 · 未找到 metrics.json']
+    ])
+    +'<section class="report-section"><h2>结果</h2>'
+    +'<div class="report-nums">'
+    +'<div class="report-num"><strong>'+state.changes.length+'</strong><span>文字变化</span></div>'
+    +'<div class="report-num"><strong>'+modified+'</strong><span>修改</span></div>'
+    +'<div class="report-num"><strong>'+added+'</strong><span>新增</span></div>'
+    +'<div class="report-num"><strong>'+removed+'</strong><span>删除</span></div>'
+    +'<div class="report-num"><strong>6 / 7</strong><span>页面匹配</span></div>'
+    +'</div>'
+    +'<p class="report-note">1 组页面无法匹配。建施-05 图签日期区域部分无法读取，未参与日期变化判断。没有做图形对比，因此本报告不能说明“版本无变化”。</p>'
+    +'</section>'
+    +'<section class="report-section"><h2>变化清单</h2><div class="table-wrap"><table><thead><tr><th>页码</th><th>图号</th><th>类型</th><th>旧值</th><th>新值</th><th>复核</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>'
+    +'<section class="report-section"><h2>人工复核</h2><div class="review-grid">'
+    +'<div class="review-cell"><span>待复核</span><strong>'+counts.pending+'</strong></div>'
+    +'<div class="review-cell"><span>确认</span><strong>'+counts.confirmed+'</strong></div>'
+    +'<div class="review-cell"><span>误报</span><strong>'+counts.false_positive+'</strong></div>'
+    +'<div class="review-cell"><span>忽略</span><strong>'+counts.ignored+'</strong></div>'
+    +'</div><p class="report-note">报告使用当前复核结果。复核状态和备注保存在本机；重新计算时应按稳定问题 ID 合并，不能静默丢失。</p></section>'
+    +'<section class="report-section"><h2>页面与读取状态</h2><div class="match-list">页面新增 0 页 · 删除 0 页；已匹配 6 组 · 无法匹配 1 组（V1 第 7 页 建施-07 / V2 第 7 页 建施-08，未自动判定为新增或删除）<br>建施-05（V2 第 5 页）图签日期区域无法读取 · 不计为字段缺失</div></section>'
+    +'<section class="report-section"><h2>检查范围</h2><div class="scope-copy">'
+    +'<p class="strong">本清单仅检查两版图纸的文字层变化，不检查墙体、门窗、楼梯、家具及尺寸线等图形变化，也不判断设计是否正确。</p>'
+    +'<p>图签部分字段无法读取时，只标记“无法读取”，不推断字段缺失。没有发现文字差异时，只能说“未发现文字差异”，不能说明版本没有变化。</p>'
+    +'<p>本报告是人工复核前的预检记录，不构成审图意见。</p></div></section>'
+    +'<div class="export-block"><div class="export-copy">首版报告用于内部沟通与复核留痕。生成时间：'+nowStamp()+'。评测：未评测。</div>'
+    +'<div class="export-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="print">'+ICON.print+'打印 / 另存 PDF</button>'
+    +'<button type="button" class="btn btn-primary btn-sm" data-action="export">'+ICON.download+'导出 XLSX</button></div></div>'
+    +'<div id="exportStatus">'+(state.exportError?exportErrorHTML():'')+'</div>'
+    +'<p class="report-foot">报告标题固定为《图纸文本变更清单》。不包含“图纸无任何变化”“设计符合要求”“变更已全部完成”等结论。</p>'
+    +'</div>';
+}
+function packageReportHTML(){
+  const issues = currentIssues();
+  const counts = reviewCounts(issues);
+  const c = pkgCounts();
+  const matched = matchedExpected();
+  const mode = state.packageMode === 'reconcile' ? '完整对账' : '自洽检查';
+  const issueRows = issues.map(function(i){
+    return '<div class="report-issue"><div class="report-issue-top">'+tag(i.category,i.tone)+'<span class="mono" style="font-size:9.5px;color:var(--ink-3)">'+esc(i.rule)+'</span>'+statusChip(i.status)+'</div>'
+      +'<p class="report-issue-title">'+esc(i.title)+'</p>'
+      +'<p class="report-issue-detail">期望 '+esc(i.expected)+' · 实际 '+esc(i.actual)+' · 来源 <span class="mono">'+esc(i.source)+'</span></p>'
+      +(i.note?'<p class="report-issue-note">复核备注：'+esc(i.note)+'</p>':'')
+      +'</div>';
+  }).join('');
+  const matchedText = state.packageMode === 'reconcile'
+    ? matched.map(function(e){ return esc(e.no); }).join('、')
+    : '实际包共 17 页：图签可读 16 页，无法读取 1 页；图号重复 1 组。';
+  return '<div class="report-body">'
+    +'<p class="report-kicker">交包核验 · 离线演示数据 · '+mode+'</p>'
+    +'<h1 class="report-title">《图纸包交包核验报告》</h1>'
+    +'<p class="report-sub">云栖里二期住宅 · 施工图交付包</p>'
+    +reportMeta([
+      ['检查模式',mode],
+      ['应有清单',state.packageMode==='reconcile'?(state.files.expected?state.files.expected.name:'—'):'未提供'],
+      ['实际包',state.files.pkg?state.files.pkg.name:'—'],
+      ['核验时间','2026-11-26 16:36'],
+      ['规则版本','v1（演示）'],
+      ['评测','未评测 · 未找到 metrics.json']
+    ])
+    +'<section class="report-section"><h2>结果</h2>'
+    +'<div class="report-nums">'
+    +'<div class="report-num"><strong>'+esc(String(c.expected))+'</strong><span>应有</span></div>'
+    +'<div class="report-num"><strong>'+c.actual+'</strong><span>实收</span></div>'
+    +'<div class="report-num"><strong>'+esc(String(c.matched))+'</strong><span>匹配</span></div>'
+    +'<div class="report-num"><strong>'+c.abnormal+'</strong><span>异常</span></div>'
+    +'<div class="report-num"><strong>'+c.uncertain+'</strong><span>待确认</span></div>'
+    +'</div>'
+    +'<p class="report-note">'+(state.packageMode==='reconcile'
+      ? '异常包含缺失、未登记与重复图号。待确认包含无法读取和依赖清单字段的版次不一致。匹配数量只表示找到对应页面，不代表该图号没有其他问题。'
+      : '本次未提供应有清单，因此“应有”和“匹配”不适用；“缺失”“未登记”结论不执行。图号重复 1 组，图签无法读取 1 页。')+'</p>'
+    +'</section>'
+    +'<section class="report-section"><h2>已匹配与可读图纸</h2><p class="match-list">'+matchedText+'</p>'
+    +(state.packageMode==='reconcile'?'<p class="report-note">其中建施-04 存在重复页，建施-06 版次与清单不一致；两项已在问题清单中单列。</p>':'')
+    +'</section>'
+    +'<section class="report-section"><h2>问题与页面证据</h2><div class="report-issues">'+issueRows+'</div>'
+    +'<p class="report-note">每条缺失结论均注明《应有图纸清单》来源行。无法读取的图签不计为缺失。页面证据可在工作台中点击问题查看。</p></section>'
+    +'<section class="report-section"><h2>人工复核</h2><div class="review-grid">'
+    +'<div class="review-cell"><span>待复核</span><strong>'+counts.pending+'</strong></div>'
+    +'<div class="review-cell"><span>确认</span><strong>'+counts.confirmed+'</strong></div>'
+    +'<div class="review-cell"><span>误报</span><strong>'+counts.false_positive+'</strong></div>'
+    +'<div class="review-cell"><span>忽略</span><strong>'+counts.ignored+'</strong></div>'
+    +'</div></section>'
+    +'<section class="report-section"><h2>检查范围</h2><div class="scope-copy">'
+    +'<p class="strong">本报告只核对《应有清单》、实际图纸包与图签字段的一致性，不判断设计合理性、图形变化或签章真伪。</p>'
+    +(state.packageMode==='reconcile'
+      ? '<p>只有完整对账模式才使用“缺失图纸”结论；缺失项均注明来源行。无法读取的图签只标记“无法读取”，不推断图纸缺失。</p>'
+      : '<p>本次为自洽检查：未提供应有清单，不能判断是否少交图纸，也未检查图纸完整性。仅检查包内重复、格式与图签字段。</p>')
+    +'<p>本报告是人工复核前的预检记录，不构成审图意见。</p></div></section>'
+    +'<div class="export-block"><div class="export-copy">核验范围：'+mode+'。生成时间：'+nowStamp()+'。评测：未评测。</div>'
+    +'<div class="export-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="print">'+ICON.print+'打印 / 另存 PDF</button>'
+    +'<button type="button" class="btn btn-primary btn-sm" data-action="export">'+ICON.download+'导出 XLSX</button></div></div>'
+    +'<div id="exportStatus">'+(state.exportError?exportErrorHTML():'')+'</div>'
+    +'<p class="report-foot">报告标题固定为《图纸包交包核验报告》。不使用“检查完成”“全部通过”等结论。</p>'
+    +'</div>';
+}
+function viewReport(){
+  const version = state.reportKind === 'version';
+  return '<div class="report">'
+    +'<header class="appbar report-bar"><div class="appbar-left">'+iconBtn('back-workspace','返回审阅',ICON.left)+'<span class="brandmark">图验</span><span class="crumb">'+(version?'版本对照 · 报告':'交包核验 · 报告')+'</span></div>'
+    +'<p class="scope">'+(version?'文字变化结果，等待人工复核。':'交包核验结果，等待人工复核。')+'</p>'
+    +'<div class="appbar-right">'+offlinePill()
+    +'<button type="button" class="btn btn-secondary btn-sm" data-action="print">'+ICON.print+'打印</button>'
+    +'<button type="button" class="btn btn-primary btn-sm" data-action="export">'+ICON.download+'导出 XLSX</button></div></header>'
+    +'<div class="report-scroll">'+(version?versionReportHTML():packageReportHTML())+'</div>'
+    +'</div>';
+}
+
+function overlayHTML(){
+  if(!state.overlay){ return ''; }
+  let inner = '';
+  if(state.overlay === 'help'){
+    inner = '<div class="overlay-head"><h2 class="overlay-title" id="overlayTitle">键盘</h2>'+iconBtn('overlay-close','关闭',ICON.close,' id="overlayClose"')+'</div>'
+      +'<p class="overlay-sub">所有操作都有可点击入口；快捷键只是加速审阅。</p>'
+      +'<div class="shortcuts">'
+      +'<div class="sc-row"><span class="sc-keys"><kbd>J</kbd><kbd>↓</kbd></span><span class="sc-act">下一条变化 / 下一个问题</span></div>'
+      +'<div class="sc-row"><span class="sc-keys"><kbd>K</kbd><kbd>↑</kbd></span><span class="sc-act">上一条变化 / 上一个问题</span></div>'
+      +'<div class="sc-row"><span class="sc-keys"><kbd>C</kbd></span><span class="sc-act">确认为有效问题或有效变化</span></div>'
+      +'<div class="sc-row"><span class="sc-keys"><kbd>F</kbd></span><span class="sc-act">标记误报</span></div>'
+      +'<div class="sc-row"><span class="sc-keys"><kbd>I</kbd></span><span class="sc-act">忽略本条</span></div>'
+      +'<div class="sc-row"><span class="sc-keys"><kbd>P</kbd></span><span class="sc-act">退回待复核</span></div>'
+      +'<div class="sc-row"><span class="sc-keys"><kbd>N</kbd></span><span class="sc-act">展开 / 收起备注</span></div>'
+      +'<div class="sc-row"><span class="sc-keys"><kbd>[</kbd><kbd>]</kbd></span><span class="sc-act">上一页 / 下一页</span></div>'
+      +'<div class="sc-row"><span class="sc-keys"><kbd>M</kbd></span><span class="sc-act">进入 / 退出沉浸审阅（版本对照）</span></div>'
+      +'<div class="sc-row"><span class="sc-keys"><kbd>Esc</kbd></span><span class="sc-act">关闭面板 / 退出沉浸</span></div>'
+      +'</div>'
+      +'<p class="ov-note">点击变化行会让两版同步跳页并高亮；高亮保持到下一条变化。颜色不是唯一状态提示，每个状态都有文字。</p>'
+      +'<div class="ov-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="overlay-close">关闭</button></div>';
+  } else if(state.overlay === 'metrics'){
+    inner = '<div class="overlay-head"><h2 class="overlay-title" id="overlayTitle">评测与运行状态</h2>'+iconBtn('overlay-close','关闭',ICON.close,' id="overlayClose"')+'</div>'
+      +'<p class="metric-big">未评测</p>'
+      +'<p class="metric-copy">没有找到 <span class="mono">metrics.json</span>，因此不展示准确率、召回率、平均耗时或样本量。</p>'
+      +'<p class="metric-copy">指标只能由评测脚本基于真实标签文件生成；本原型不内置估算值，也不把预置样本伪装成正式评测。</p>'
+      +'<div class="ov-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="overlay-close">关闭</button></div>';
+  } else {
+    inner = '<div class="overlay-head"><h2 class="overlay-title" id="overlayTitle">更多</h2>'+iconBtn('overlay-close','关闭',ICON.close,' id="overlayClose"')+'</div>'
+      +'<div class="menu-list">'
+      +'<button type="button" class="menu-item" data-action="overlay-metrics">'+ICON.warn+'<span>评测与运行状态<small>当前：未评测</small></span><span class="arrow">→</span></button>'
+      +'<button type="button" class="menu-item" data-action="overlay-help">'+ICON.help+'<span>键盘快捷键<small>审阅、复核与翻页</small></span><span class="arrow">→</span></button>'
+      +'<button type="button" class="menu-item" data-action="overlay-start">'+ICON.left+'<span>返回开始<small>复核结果会保留在本机</small></span><span class="arrow">→</span></button>'
+      +'</div>';
+  }
+  return '<div class="overlay"><button type="button" class="overlay-scrim" data-action="overlay-close" aria-label="关闭" tabindex="-1"></button>'
+    +'<div class="overlay-sheet" role="dialog" aria-modal="true" aria-labelledby="overlayTitle">'+inner+'</div></div>';
+}
+
+function renderLayers(focus){
+  const layers = document.getElementById('layers');
+  layers.innerHTML = overlayHTML();
+  if(state.overlay && focus){
+    const btn = document.getElementById('overlayClose');
+    if(btn){ btn.focus(); }
+  }
+}
+function render(){
+  const app = document.getElementById('app');
+  let html = '';
+  if(state.view === 'start'){ html = viewStart(); }
+  else if(state.view === 'importVersion'){ html = viewImportVersion(); }
+  else if(state.view === 'importPackage'){ html = viewImportPackage(); }
+  else if(state.view === 'processingVersion' || state.view === 'processingPackage'){ html = viewProcessing(); }
+  else if(state.view === 'compare'){ html = viewCompare(); }
+  else if(state.view === 'package'){ html = viewPackage(); }
+  else if(state.view === 'report'){ html = viewReport(); }
+  app.innerHTML = html;
+  renderLayers(false);
+}
+function go(view){
+  const wasProcessing = state.view === 'processingVersion' || state.view === 'processingPackage';
+  const willProcessing = view === 'processingVersion' || view === 'processingPackage';
+  if(wasProcessing && !willProcessing){ clearProc(); }
+  state.view = view;
+  state.overlay = null;
+  window.scrollTo(0,0);
+  render();
+}
+
+let procTimers = [];
+function clearProc(){
+  procTimers.forEach(function(t){ clearTimeout(t); });
+  procTimers = [];
+}
+function pAfter(ms,fn){
+  procTimers.push(setTimeout(fn,ms));
+}
+function setStep(i,cls,stateText,detail){
+  const li = document.querySelector('#procSteps [data-step="'+i+'"]');
+  if(!li){ return; }
+  li.classList.remove('is-active','is-done','is-warn');
+  if(cls){ li.classList.add(cls); }
+  const st = li.querySelector('.step-state');
+  if(st){ st.textContent = stateText; }
+  if(detail){
+    const d = li.querySelector('.step-detail');
+    if(d){ d.textContent = detail; }
+  }
+}
+function runVersionProc(){
+  setStep(0,'is-active','进行中','正在校验文件信息');
+  pAfter(320,function(){
+    if(state.view!=='processingVersion'){ return; }
+    setStep(0,'is-done','完成','v1.pdf 7 页 · v2.pdf 7 页');
+    setStep(1,'is-active','进行中','按图号、图名和页码匹配');
+  });
+  pAfter(760,function(){
+    if(state.view!=='processingVersion'){ return; }
+    setStep(1,'is-done','完成','6 组已匹配 · 1 组无法确定');
+    setStep(2,'is-active','进行中','第 2 / 7 页');
+    let page = 2;
+    const tick = setInterval(function(){
+      if(state.view!=='processingVersion'){ clearInterval(tick); return; }
+      page++;
+      if(page>7){ clearInterval(tick); return; }
+      setStep(2,'is-active','进行中','第 '+page+' / 7 页');
+    },110);
+    procTimers.push(tick);
+  });
+  pAfter(1820,function(){
+    if(state.view!=='processingVersion'){ return; }
+    setStep(2,'is-done','完成','14 页文字块已提取');
+    setStep(3,'is-active','进行中','生成新增、删除、修改候选');
+  });
+  pAfter(2180,function(){
+    if(state.view!=='processingVersion'){ return; }
+    setStep(3,'is-done','完成','6 项候选变化 · 1 项低置信度');
+    setStep(4,'is-active','进行中','等待进入复核工作台');
+  });
+  pAfter(2480,function(){
+    if(state.view!=='processingVersion'){ return; }
+    setStep(4,'is-done','完成','可以开始复核');
+    openCompare();
+  });
+}
+function runPackageProc(){
+  const reconcile = state.packageMode === 'reconcile';
+  setStep(0,'is-active','进行中',reconcile?'应有清单 18 行 · 实际包 17 页':'实际包 17 页 · 未提供清单');
+  pAfter(340,function(){
+    if(state.view!=='processingPackage'){ return; }
+    setStep(0,'is-done','完成',reconcile?'清单 18 行 · 4 个 PDF':'4 个 PDF · 17 页');
+    setStep(1,'is-active','进行中','正在读取第 1 / 17 页图签');
+  });
+  pAfter(760,function(){
+    if(state.view!=='processingPackage'){ return; }
+    let page = 1;
+    const tick = setInterval(function(){
+      if(state.view!=='processingPackage'){ clearInterval(tick); return; }
+      page++;
+      if(page>17){ clearInterval(tick); return; }
+      setStep(1,'is-active','进行中','正在读取第 '+page+' / 17 页图签');
+    },66);
+    procTimers.push(tick);
+  });
+  pAfter(2050,function(){
+    if(state.view!=='processingPackage'){ return; }
+    setStep(1,'is-done','完成','17 页中 16 页图签可读 · 1 页无法读取');
+    setStep(2,'is-active','进行中',reconcile?'按图号优先执行三向匹配':'整理包内图号关系');
+  });
+  pAfter(2420,function(){
+    if(state.view!=='processingPackage'){ return; }
+    setStep(2,'is-done','完成',reconcile?'14 匹配 · 1 无法确认 · 1 未登记':'1 组图号重复 · 1 页无法读取');
+    setStep(3,'is-active','进行中','执行图号、版次与字段规则');
+  });
+  pAfter(2780,function(){
+    if(state.view!=='processingPackage'){ return; }
+    setStep(3,'is-done','完成',reconcile?'5 异常 · 2 待确认':'1 异常 · 1 待确认');
+    setStep(4,'is-active','进行中','等待进入核验工作台');
+  });
+  pAfter(3060,function(){
+    if(state.view!=='processingPackage'){ return; }
+    setStep(4,'is-done','完成','可以开始复核');
+    openPackage();
+  });
+}
+
+function openCompare(){
+  state.view = 'compare';
+  state.page = 2;
+  state.activeChangeId = 'c1';
+  state.filter = 'all';
+  state.railOpen = window.innerWidth > 1280;
+  state.immersive = false;
+  state.evidenceOpen = true;
+  state.noteOpen = false;
+  render();
+}
+function openPackage(){
+  state.view = 'package';
+  state.pkgFilter = 'dir';
+  state.pkgSel = 'i:i5';
+  state.pkgPage = 4;
+  state.noteOpen = false;
+  render();
+}
+function openReport(kind){
+  state.reportKind = kind;
+  state.exportError = false;
+  state.noteOpen = false;
+  state.view = 'report';
+  state.overlay = null;
+  window.scrollTo(0,0);
+  render();
+}
+
+function paintRailList(){
+  const list = document.getElementById('changeList');
+  if(list){ list.innerHTML = railListHTML(); }
+  document.querySelectorAll('.filter').forEach(function(b){
+    b.setAttribute('aria-pressed', b.dataset.filter === state.filter ? 'true' : 'false');
+  });
+}
+function paintCompare(){
+  const panes = document.getElementById('panes');
+  if(panes){ panes.innerHTML = paneHTML('v1')+paneHTML('v2'); }
+  const wrap = document.getElementById('evidenceWrap');
+  if(wrap){ wrap.innerHTML = evidenceHTML(); }
+  document.querySelectorAll('[data-page-label]').forEach(function(el){ el.textContent = pageLabel(state.page); });
+  document.querySelectorAll('[data-page-name]').forEach(function(el){ el.textContent = currentPageText(); });
+  const sp = document.getElementById('stageProgress');
+  if(sp){ sp.innerHTML = progressMarkup(); }
+  const pt = document.getElementById('progressText');
+  if(pt){ pt.innerHTML = progressMarkup(); }
+  document.querySelectorAll('.change').forEach(function(b){
+    b.setAttribute('aria-current', b.dataset.changeId === state.activeChangeId ? 'true' : 'false');
+  });
+  document.querySelectorAll('.page-switch [data-action="page-prev"]').forEach(function(b){
+    b.disabled = state.page === 0;
+  });
+  document.querySelectorAll('.page-switch [data-action="page-next"]').forEach(function(b){
+    b.disabled = state.page === 6;
+  });
+}
+function selectChange(id){
+  const c = state.changes.find(function(x){ return x.id === id; });
+  if(!c){ return; }
+  state.activeChangeId = id;
+  state.page = c.page;
+  state.noteOpen = false;
+  paintCompare();
+}
+function goPage(i){
+  state.page = clamp(i,0,6);
+  const first = state.changes.find(function(c){ return c.page === state.page; });
+  state.activeChangeId = first ? first.id : null;
+  state.noteOpen = false;
+  paintCompare();
+}
+function stepChange(dir){
+  const visible = state.changes.filter(function(c){
+    if(state.filter === 'pending'){ return c.status === 'pending'; }
+    if(state.filter === 'done'){ return c.status !== 'pending'; }
+    return true;
+  });
+  if(!visible.length){ return; }
+  let idx = visible.findIndex(function(c){ return c.id === state.activeChangeId; });
+  if(idx < 0){ idx = 0; } else { idx = (idx + dir + visible.length) % visible.length; }
+  selectChange(visible[idx].id);
+}
+function setChangeStatus(status){
+  const c = activeChange();
+  if(!c || !STATUS[status]){ return; }
+  c.status = status;
+  commitSaved();
+  const row = document.querySelector('.change[data-change-id="'+c.id+'"]');
+  if(row){
+    const st = row.querySelector('.change-status');
+    if(st){ st.innerHTML = statusChip(c.status); }
+  }
+  const pr = document.getElementById('progressText');
+  if(pr){ pr.innerHTML = progressMarkup(); }
+  const sp = document.getElementById('stageProgress');
+  if(sp){ sp.innerHTML = progressMarkup(); }
+  document.querySelectorAll('.seg-btn[data-scope="change"]').forEach(function(b){
+    b.setAttribute('aria-pressed', b.dataset.status === c.status ? 'true' : 'false');
+  });
+  document.querySelectorAll('g.hl[data-hl="change"]').forEach(function(g){
+    g.setAttribute('class','hl tone-'+changeTone(c));
+  });
+  refreshNoteToggle();
+}
+function refreshNoteToggle(){
+  if(state.noteOpen){
+    const f = document.getElementById('noteField');
+    if(f){ f.focus(); }
+  }
+}
+function toggleNote(){
+  state.noteOpen = !state.noteOpen;
+  const wrap = document.getElementById('evidenceWrap');
+  if(wrap){ wrap.innerHTML = evidenceHTML(); }
+  if(state.view === 'package'){
+    const ev = document.getElementById('pkgEvidence');
+    if(ev){ ev.innerHTML = pkgEvidenceHTML(); }
+  }
+  if(state.noteOpen){ refreshNoteToggle(); }
+}
+function saveNote(scope,id){
+  const field = document.getElementById('noteField');
+  if(!field){ return; }
+  const val = field.value.trim();
+  if(scope === 'change'){
+    const c = state.changes.find(function(x){ return x.id === id; });
+    if(c){ c.note = val; }
+  } else {
+    const i = state.issues.find(function(x){ return x.id === id; });
+    if(i){ i.note = val; }
+  }
+  commitSaved();
+}
+function paintPkgList(){
+  const body = document.getElementById('pkgListBody');
+  if(body){
+    if(state.pkgFilter === 'issues'){ body.innerHTML = pkgRowsHTMLForIssues(); }
+    else if(state.packageMode === 'reconcile'){ body.innerHTML = pkgRowsHTMLForExpected(); }
+    else { body.innerHTML = pkgRowsHTMLForActual(); }
+  }
+  document.querySelectorAll('.mini-filter').forEach(function(b){
+    b.setAttribute('aria-pressed', b.dataset.filter === state.pkgFilter ? 'true' : 'false');
+  });
+  const title = document.querySelector('.list-title');
+  if(title){
+    title.textContent = state.pkgFilter === 'issues' ? '问题' : (state.packageMode === 'reconcile' ? '应有图纸目录' : '实际图纸目录');
+  }
+}
+function paintPackage(){
+  const viewer = document.getElementById('pkgViewer');
+  if(viewer){ viewer.innerHTML = viewerHTML(); }
+  const ev = document.getElementById('pkgEvidence');
+  if(ev){ ev.innerHTML = pkgEvidenceHTML(); }
+  document.querySelectorAll('.pkg-row').forEach(function(b){
+    b.setAttribute('aria-current', isPkgRowActive(b.dataset.key) ? 'true' : 'false');
+  });
+}
+function selectPkgKey(key){
+  if(key.indexOf('i:') === 0){
+    const iss = state.issues.find(function(x){ return x.id === key.slice(2); });
+    if(!iss){ return; }
+    state.pkgSel = key;
+    if(iss.page != null){ state.pkgPage = iss.page; }
+  } else if(key.indexOf('e:') === 0){
+    const no = key.slice(2);
+    const iss = expectedIssue(no);
+    if(iss){
+      state.pkgSel = 'i:'+iss.id;
+      if(iss.page != null){ state.pkgPage = iss.page; }
+    } else {
+      state.pkgSel = key;
+      const pi = pageIndexForNo(no);
+      if(pi >= 0){ state.pkgPage = pi; }
+    }
+  } else if(key.indexOf('p:') === 0){
+    const i = Number(key.slice(2));
+    state.pkgPage = i;
+    const iss = state.issues.find(function(x){ return x.page === i && (x.id==='i4' || x.id==='i5' || x.id==='i6' || x.id==='i7'); });
+    state.pkgSel = iss ? ('i:'+iss.id) : ('p:'+i);
+  }
+  state.noteOpen = false;
+  paintPackage();
+}
+function pkgGoPage(i){
+  const next = clamp(i,0,16);
+  state.pkgPage = next;
+  const iss = currentIssues().find(function(x){ return x.page === next; });
+  if(iss){
+    state.pkgSel = 'i:'+iss.id;
+  } else if(state.packageMode === 'reconcile'){
+    const page = PKG_PAGES[next];
+    const e = EXPECTED.find(function(x){ return x.no === page.no; });
+    state.pkgSel = e ? ('e:'+e.no) : ('p:'+next);
+  } else {
+    state.pkgSel = 'p:'+next;
+  }
+  state.noteOpen = false;
+  paintPackage();
+}
+function setIssueStatus(status){
+  const i = selectedIssue();
+  if(!i || !STATUS[status]){ return; }
+  i.status = status;
+  commitSaved();
+  const row = document.querySelector('.pkg-row[data-key="i:'+i.id+'"] [data-issue-status]');
+  if(row){ row.textContent = STATUS[i.status].label; }
+  const pr = document.getElementById('pkgReview');
+  if(pr){
+    const reviewed = currentIssues().filter(function(x){ return x.status !== 'pending'; }).length;
+    pr.textContent = '已复核 '+reviewed+' / '+currentIssues().length;
+  }
+  document.querySelectorAll('.seg-btn[data-scope="issue"]').forEach(function(b){
+    b.setAttribute('aria-pressed', b.dataset.status === i.status ? 'true' : 'false');
+  });
+  if(state.noteOpen){ refreshNoteToggle(); }
+}
+function issueNext(dir){
+  const list = currentIssues();
+  if(!list.length){ return; }
+  let idx = list.findIndex(function(i){ return i.id === (selectedIssue() ? selectedIssue().id : ''); });
+  if(idx < 0){ idx = 0; } else { idx = (idx + dir + list.length) % list.length; }
+  const i = list[idx];
+  state.pkgSel = 'i:'+i.id;
+  if(i.page != null){ state.pkgPage = i.page; }
+  state.noteOpen = false;
+  paintPackage();
+}
+
+function pickSlot(key){
+  state.pickTarget = key;
+  const input = document.getElementById('filePicker');
+  input.value = '';
+  input.accept = key === 'expected' ? '.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/pdf,.pdf,application/zip,.zip';
+  input.click();
+}
+function handlePickedFile(key,file){
+  if(!file){ return; }
+  state.files[key] = {name:file.name,meta:formatSize(file.size)+' · 未解析（演示）',demo:false};
+  state.pickTarget = null;
+  render();
+  const btn = document.querySelector('[data-slot="'+key+'"] [data-action="pick"]');
+  if(btn){ btn.focus(); }
+}
+function addDays(){
+  const d = new Date();
+  d.setDate(d.getDate()-1);
+  return (d.getMonth()+1)+'月'+d.getDate()+'日';
+}
+function addDays2(){
+  return addDays();
+}
+function onPickChange(e){
+  const f = e.target.files && e.target.files[0];
+  handlePickedFile(state.pickTarget,f);
+}
+function onClick(e){
+  const el = e.target.closest('[data-action]');
+  if(!el){ return; }
+  const a = el.dataset.action;
+  if(a === 'start'){ go('start'); return; }
+  if(a === 'start-version'){ go('importVersion'); return; }
+  if(a === 'start-package'){ go('importPackage'); return; }
+  if(a === 'recent'){ openCompare(); return; }
+  if(a === 'help'){ openOverlay('help'); return; }
+  if(a === 'metrics'){ openOverlay('metrics'); return; }
+  if(a === 'menu'){ openOverlay('menu'); return; }
+  if(a === 'overlay-close'){ closeOverlay(); return; }
+  if(a === 'overlay-help'){ state.overlay = 'help'; renderLayers(true); return; }
+  if(a === 'overlay-metrics'){ state.overlay = 'metrics'; renderLayers(true); return; }
+  if(a === 'overlay-start'){ state.overlay = null; renderLayers(); go('start'); return; }
+  if(a === 'pick'){ pickSlot(el.dataset.slot); return; }
+  if(a === 'use-demo'){
+    const key = el.dataset.slot;
+    if(DEMO_FILE[key]){ state.files[key] = Object.assign({},DEMO_FILE[key]); }
+    render();
+    return;
+  }
+  if(a === 'clear-slot'){
+    const key = el.dataset.slot;
+    state.files[key] = null;
+    render();
+    const btn = document.querySelector('[data-slot="'+key+'"] [data-action="pick"]');
+    if(btn){ btn.focus(); }
+    return;
+  }
+  if(a === 'set-mode'){
+    state.packageMode = el.dataset.mode;
+    render();
+    const btn = document.querySelector('[data-action="set-mode"][data-mode="'+state.packageMode+'"]');
+    if(btn){ btn.focus(); }
+    return;
+  }
+  if(a === 'begin-version'){
+    const ready = state.files.v1 && state.files.v2;
+    if(!ready){ return; }
+    state.view = 'processingVersion';
+    clearProc();
+    render();
+    runVersionProc();
+    return;
+  }
+  if(a === 'begin-package'){
+    const ready = state.files.pkg && (state.packageMode === 'self' || state.files.expected);
+    if(!ready){ return; }
+    state.view = 'processingPackage';
+    clearProc();
+    render();
+    runPackageProc();
+    return;
+  }
+  if(a === 'cancel-process'){
+    clearProc();
+    go(state.view === 'processingVersion' ? 'importVersion' : 'importPackage');
+    return;
+  }
+  if(a === 'change'){ selectChange(el.dataset.changeId); return; }
+  if(a === 'page-prev'){ goPage(state.page-1); return; }
+  if(a === 'page-next'){ goPage(state.page+1); return; }
+  if(a === 'filter'){ state.filter = el.dataset.filter; paintRailList(); return; }
+  if(a === 'note-page'){ goPage(Number(el.dataset.page)); return; }
+  if(a === 'toggle-rail'){
+    state.railOpen = !state.railOpen;
+    render();
+    const focusEl = state.railOpen ? document.querySelector('#rail [data-action="toggle-rail"]') : document.querySelector('.rail-tab button');
+    if(focusEl){ focusEl.focus(); }
+    return;
+  }
+  if(a === 'immersive'){
+    state.immersive = !state.immersive;
+    render();
+    const focusEl = document.querySelector('[data-action="immersive"]');
+    if(focusEl){ focusEl.focus(); }
+    return;
+  }
+  if(a === 'toggle-evidence'){
+    state.evidenceOpen = !state.evidenceOpen;
+    const wrap = document.getElementById('evidenceWrap');
+    if(wrap){ wrap.innerHTML = evidenceHTML(); }
+    const btn = document.querySelector('[data-action="toggle-evidence"]');
+    if(btn){ btn.focus(); }
+    return;
+  }
+  if(a === 'review'){
+    if(el.dataset.scope === 'change'){ setChangeStatus(el.dataset.status); }
+    else { setIssueStatus(el.dataset.status); }
+    return;
+  }
+  if(a === 'toggle-note'){ toggleNote(); return; }
+  if(a === 'save-note'){ saveNote(el.dataset.scope,el.dataset.id); return; }
+  if(a === 'pkg-filter'){ state.pkgFilter = el.dataset.filter; paintPkgList(); return; }
+  if(a === 'pkg-row'){ selectPkgKey(el.dataset.key); return; }
+  if(a === 'pkg-page-prev'){ pkgGoPage(state.pkgPage-1); return; }
+  if(a === 'pkg-page-next'){ pkgGoPage(state.pkgPage+1); return; }
+  if(a === 'pkg-open-issue'){
+    state.pkgSel = 'i:'+el.dataset.id;
+    const iss = state.issues.find(function(x){ return x.id === el.dataset.id; });
+    if(iss && iss.page != null){ state.pkgPage = iss.page; }
+    state.noteOpen = false;
+    paintPackage();
+    return;
+  }
+  if(a === 'report'){ openReport(state.view === 'compare' ? 'version' : 'package'); return; }
+  if(a === 'back-workspace'){
+    state.view = state.reportKind === 'version' ? 'compare' : 'package';
+    state.exportError = false;
+    render();
+    return;
+  }
+  if(a === 'print'){ window.print(); return; }
+  if(a === 'export'){
+    state.exportError = true;
+    const zone = document.getElementById('exportStatus');
+    if(zone){
+      zone.innerHTML = exportErrorHTML();
+      zone.scrollIntoView({block:'center'});
+      const err = document.getElementById('exportError');
+      if(err){ err.focus(); }
+    }
+    return;
+  }
+}
+function openOverlay(name){
+  state.lastFocus = document.activeElement;
+  state.overlay = name;
+  renderLayers(true);
+}
+function closeOverlay(){
+  const prev = state.lastFocus;
+  state.overlay = null;
+  renderLayers();
+  if(prev && document.contains(prev)){ prev.focus(); }
+  state.lastFocus = null;
+}
+function trapTab(e){
+  const sheet = document.querySelector('.overlay-sheet');
+  if(!sheet){ return; }
+  const focusables = sheet.querySelectorAll('button,[href],input,textarea,select,[tabindex]:not([tabindex="-1"])');
+  if(!focusables.length){ return; }
+  const first = focusables[0];
+  const last = focusables[focusables.length-1];
+  if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+  else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+}
+function onKey(e){
+  if(state.overlay){
+    if(e.key === 'Escape'){ e.preventDefault(); closeOverlay(); return; }
+    if(e.key === 'Tab'){ trapTab(e); return; }
+    return;
+  }
+  const target = document.activeElement;
+  const isField = target && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.tagName === 'SELECT');
+  if(isField){
+    if((e.ctrlKey || e.metaKey) && e.key === 'Enter' && target.id === 'noteField'){
+      e.preventDefault();
+      const commit = document.querySelector('[data-action="save-note"]');
+      if(commit){ saveNote(commit.dataset.scope,commit.dataset.id); }
+    }
+    if(e.key === 'Escape'){ target.blur(); }
+    return;
+  }
+  if(e.key === 'Escape'){
+    if(state.immersive){ state.immersive = false; render(); return; }
+    if(state.view === 'compare' && state.railOpen && window.innerWidth <= 1280){ state.railOpen = false; render(); return; }
+    return;
+  }
+  if(e.key === '?'){ e.preventDefault(); openOverlay('help'); return; }
+  if(state.view === 'compare'){
+    const k = e.key.toLowerCase();
+    if(k === 'j' || e.key === 'ArrowDown'){ e.preventDefault(); stepChange(1); return; }
+    if(k === 'k' || e.key === 'ArrowUp'){ e.preventDefault(); stepChange(-1); return; }
+    if(k === '['){ e.preventDefault(); goPage(state.page-1); return; }
+    if(k === ']'){ e.preventDefault(); goPage(state.page+1); return; }
+    if(k === 'm'){ e.preventDefault(); state.immersive = !state.immersive; render(); return; }
+    if(k === 'n'){ e.preventDefault(); toggleNote(); return; }
+    if(k === 'c'){ e.preventDefault(); setChangeStatus('confirmed'); return; }
+    if(k === 'f'){ e.preventDefault(); setChangeStatus('false_positive'); return; }
+    if(k === 'i'){ e.preventDefault(); setChangeStatus('ignored'); return; }
+    if(k === 'p'){ e.preventDefault(); setChangeStatus('pending'); return; }
+    return;
+  }
+  if(state.view === 'package'){
+    const k = e.key.toLowerCase();
+    if(k === 'j' || e.key === 'ArrowDown'){ e.preventDefault(); issueNext(1); return; }
+    if(k === 'k' || e.key === 'ArrowUp'){ e.preventDefault(); issueNext(-1); return; }
+    if(k === '['){ e.preventDefault(); pkgGoPage(state.pkgPage-1); return; }
+    if(k === ']'){ e.preventDefault(); pkgGoPage(state.pkgPage+1); return; }
+    if(k === 'n'){ e.preventDefault(); if(selectedIssue()){ toggleNote(); } return; }
+    if(k === 'c'){ e.preventDefault(); setIssueStatus('confirmed'); return; }
+    if(k === 'f'){ e.preventDefault(); setIssueStatus('false_positive'); return; }
+    if(k === 'i'){ e.preventDefault(); setIssueStatus('ignored'); return; }
+    if(k === 'p'){ e.preventDefault(); setIssueStatus('pending'); return; }
+  }
+}
+
+function drawFrame(){
+  return '<rect width="640" height="900" fill="#FFFFFF"/>'
+    +'<rect x="22" y="22" width="596" height="856" fill="none" stroke="#C2C6BF" stroke-width="1"/>'
+    +'<rect x="34" y="34" width="572" height="832" fill="none" stroke="#DDDFDA" stroke-width="1"/>';
+}
+function sLine(x1,y1,x2,y2,o){
+  o = o || {};
+  const stroke = o.stroke || '#7D827A';
+  const w = o.w || 1;
+  const dash = o.dash ? ' stroke-dasharray="'+o.dash+'"' : '';
+  return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+stroke+'" stroke-width="'+w+'"'+dash+'/>';
+}
+function sRect(x,y,w,h,o){
+  o = o || {};
+  const fill = o.fill || 'none';
+  const stroke = o.stroke || '#7D827A';
+  const sw = o.sw || 1;
+  const dash = o.dash ? ' stroke-dasharray="'+o.dash+'"' : '';
+  return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'"'+dash+'/>';
+}
+function sText(x,y,str,o){
+  o = o || {};
+  const size = o.size || 10;
+  const fill = o.fill || '#6F746C';
+  const anchor = o.anchor || 'start';
+  const weight = o.weight || 400;
+  const num = o.num ? ' class="num"' : '';
+  const rot = o.rotate ? ' transform="rotate('+o.rotate+' '+x+' '+y+')"' : '';
+  const ls = o.ls ? ' letter-spacing="'+o.ls+'"' : '';
+  return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" font-weight="'+weight+'" fill="'+fill+'" text-anchor="'+anchor+'"'+num+rot+ls+'>'+esc(str)+'</text>';
+}
+function windowPair(x,y,w,h){
+  return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="#FFFFFF" stroke="#9EA39A" stroke-width="1.1"/>'
+    +'<line x1="'+(x+w/2)+'" y1="'+y+'" x2="'+(x+w/2)+'" y2="'+(y+h)+'" stroke="#9EA39A" stroke-width="0.9"/>';
+}
+function drawPlan(p){
+  const x0=80,x1=550,y0=120,y1=640;
+  let s = '';
+  s += sRect(x0,y0,x1-x0,y1-y0,{stroke:'#3E423C',sw:4.6,fill:'#FDFDFC'});
+  s += sLine(x0,y0+2.5,x1,y0+2.5,{stroke:'#FFFFFF',w:5});
+  s += sLine(x0,y1-2.5,x1,y1-2.5,{stroke:'#FFFFFF',w:5});
+  s += sLine(x0+2.5,y0,x0+2.5,y1,{stroke:'#FFFFFF',w:5});
+  s += sLine(x1-2.5,y0,x1-2.5,y1,{stroke:'#FFFFFF',w:5});
+  s += sLine(x0,y0,x1,y0,{stroke:'#3E423C',w:3.2});
+  s += sLine(x0,y1,x1,y1,{stroke:'#3E423C',w:3.2});
+  s += sLine(x0,y0,x0,y1,{stroke:'#3E423C',w:3.2});
+  s += sLine(x1,y0,x1,y1,{stroke:'#3E423C',w:3.2});
+  const tw = [[150,250],[380,480]];
+  tw.forEach(function(g){
+    s += sLine(g[0],y0+5,g[1],y0+5,{stroke:'#FFFFFF',w:9});
+    s += sLine(g[0],y0+2,g[1],y0+2,{stroke:'#9EA39A',w:1});
+    s += sLine(g[0],y0+8,g[1],y0+8,{stroke:'#9EA39A',w:1});
+    s += sLine(g[0],y1-5,g[1],y1-5,{stroke:'#FFFFFF',w:9});
+    s += sLine(g[0],y1-2,g[1],y1-2,{stroke:'#9EA39A',w:1});
+    s += sLine(g[0],y1-8,g[1],y1-8,{stroke:'#9EA39A',w:1});
+  });
+  s += sLine(x0+2,300,x0+2,370,{stroke:'#9EA39A',w:1});
+  s += sLine(x0+8,300,x0+8,370,{stroke:'#9EA39A',w:1});
+  s += sLine(x1-2,300,x1-2,370,{stroke:'#9EA39A',w:1});
+  s += sLine(x1-8,300,x1-8,370,{stroke:'#9EA39A',w:1});
+  s += sLine(330,y0,330,300,{stroke:'#555A53',w:2.4});
+  s += sLine(330,340,330,470,{stroke:'#555A53',w:2.4});
+  s += sLine(80,400,250,400,{stroke:'#555A53',w:2.4});
+  s += sLine(290,400,330,400,{stroke:'#555A53',w:2.4});
+  s += sLine(330,470,380,470,{stroke:'#555A53',w:2.4});
+  s += sLine(420,470,550,470,{stroke:'#555A53',w:2.4});
+  s += sLine(330,470,330,560,{stroke:'#555A53',w:2.4});
+  s += sLine(330,600,330,640,{stroke:'#555A53',w:2.4});
+  s += '<path d="M330 300 A40 40 0 0 1 370 340" fill="none" stroke="#9EA39A" stroke-width="0.9"/>';
+  s += '<path d="M250 400 A40 40 0 0 0 290 440" fill="none" stroke="#9EA39A" stroke-width="0.9"/>';
+  s += '<path d="M380 470 A40 40 0 0 1 340 510" fill="none" stroke="#9EA39A" stroke-width="0.9"/>';
+  s += '<path d="M330 560 A40 40 0 0 0 370 600" fill="none" stroke="#9EA39A" stroke-width="0.9"/>';
+  const rooms = p.rooms || ['主卧','次卧','卫生间','书房','起居厅'];
+  const coords = [[205,250],[440,230],[440,390],[205,520],[440,560]];
+  const areas = p.areas || null;
+  rooms.forEach(function(name,i){
+    const c = coords[i];
+    s += sText(c[0],c[1],name,{size:13.5,weight:500,fill:'#3D413B',anchor:'middle'});
+    if(areas && areas[i]){
+      s += sText(c[0],c[1]+16,areas[i],{size:8.5,fill:'#8A8F86',anchor:'middle',num:true});
+    }
+  });
+  const dim1 = p.dim || '3600';
+  s += sLine(80,96,550,96,{stroke:'#8B9087',w:0.9});
+  [80,330,550].forEach(function(x){
+    s += sLine(x,96,x,120,{stroke:'#ADB1A9',w:0.8});
+    s += sLine(x-3,93,x+3,99,{stroke:'#8B9087',w:1});
+  });
+  s += sText(205,89,dim1,{size:9.5,anchor:'middle',num:true,fill:'#5F645C'});
+  s += sText(440,89,'6000',{size:9.5,anchor:'middle',num:true,fill:'#5F645C'});
+  s += sLine(56,120,56,640,{stroke:'#8B9087',w:0.9});
+  [120,400,640].forEach(function(y){ s += sLine(53,y,59,y,{stroke:'#8B9087',w:1}); });
+  s += sText(48,380,'3300',{size:9.5,anchor:'middle',num:true,fill:'#5F645C',rotate:-90});
+  s += '<circle cx="575" cy="78" r="12" fill="none" stroke="#9EA39A" stroke-width="0.9"/>'
+    +'<path d="M575 88V68M575 68l-4 7M575 68l4 7" fill="none" stroke="#6F746C" stroke-width="1"/>'
+    +sText(575,104,'N',{size:8.5,anchor:'middle',fill:'#6F746C'});
+  s += sText(58,120-5,'±0.000',{size:8,fill:'#8A8F86',num:true});
+  return s;
+}
+function drawElevation(p){
+  let s = '';
+  s += sLine(70,650,570,650,{stroke:'#4A4E48',w:2});
+  for(let x=70;x<570;x+=18){ s += sLine(x,650,x+8,658,{stroke:'#BFC3BB',w:0.8}); }
+  s += sRect(130,200,380,450,{stroke:'#4A4E48',sw:1.8,fill:'#FDFDFC'});
+  s += sLine(122,190,518,190,{stroke:'#4A4E48',w:2.4});
+  s += sLine(122,190,122,200,{stroke:'#4A4E48',w:1.2});
+  s += sLine(518,190,518,200,{stroke:'#4A4E48',w:1.2});
+  s += sLine(130,350,510,350,{stroke:'#9EA39A',w:1});
+  s += sLine(130,500,510,500,{stroke:'#9EA39A',w:1});
+  [230,380,530].forEach(function(y){
+    [165,265,365,455].forEach(function(x){
+      s += windowPair(x,y,64,58);
+    });
+  });
+  s += sRect(300,590,60,60,{stroke:'#4A4E48',sw:1.2,fill:'#FFFFFF'});
+  s += sLine(330,590,330,650,{stroke:'#9EA39A',w:0.9});
+  s += sLine(95,200,95,650,{stroke:'#8B9087',w:0.9});
+  [200,350,500,650].forEach(function(y){ s += sLine(92,y,98,y,{stroke:'#8B9087',w:1}); });
+  s += sText(85,425,'9.900',{size:9.5,anchor:'middle',num:true,fill:'#5F645C',rotate:-90});
+  s += sText(130,178,'屋面完成面',{size:8.5,fill:'#8A8F86'});
+  s += sText(70,672,'室外地坪',{size:8.5,fill:'#8A8F86'});
+  return s;
+}
+function drawSection(p){
+  let s = '';
+  s += sLine(70,650,570,650,{stroke:'#4A4E48',w:2});
+  s += sLine(150,200,150,650,{stroke:'#4A4E48',w:4});
+  s += sLine(490,200,490,650,{stroke:'#4A4E48',w:4});
+  s += sLine(140,200,500,200,{stroke:'#4A4E48',w:4});
+  s += sLine(320,200,320,635,{stroke:'#5B6058',w:2.2});
+  [350,500,632].forEach(function(y){
+    s += sRect(150,y-7,340,14,{fill:'#F3F3F0',stroke:'#4A4E48',sw:1.2});
+  });
+  s += sLine(150,200,490,200,{stroke:'#4A4E48',w:3});
+  s += sLine(140,188,500,188,{stroke:'#4A4E48',w:1.5});
+  s += windowPair(175,235,55,50);
+  s += windowPair(410,235,55,50);
+  s += windowPair(175,385,55,50);
+  s += windowPair(410,535,55,50);
+  s += sLine(510,350,565,350,{stroke:'#9EA39A',w:0.8});
+  s += sLine(510,500,565,500,{stroke:'#9EA39A',w:0.8});
+  s += sLine(510,632,565,632,{stroke:'#9EA39A',w:0.8});
+  s += sText(552,346,'+3.300',{size:8.5,fill:'#6F746C',num:true});
+  s += sText(552,496,'+6.600',{size:8.5,fill:'#6F746C',num:true});
+  s += sText(552,628,'±0.000',{size:8.5,fill:'#6F746C',num:true});
+  s += sText(320,180,'屋面板',{size:8.5,anchor:'middle',fill:'#8A8F86'});
+  s += sText(70,672,'室外地坪',{size:8.5,fill:'#8A8F86'});
+  return s;
+}
+function drawDetail(p){
+  let s = '';
+  s += sRect(120,140,400,400,{stroke:'#BFC3BB',sw:0.8,dash:'4 3'});
+  s += sRect(170,200,160,270,{stroke:'#4A4E48',sw:2,fill:'#FDFDFC'});
+  s += sRect(330,200,120,270,{stroke:'#4A4E48',sw:2,fill:'#F8F8F5'});
+  s += sLine(250,200,250,470,{stroke:'#9EA39A',w:1});
+  s += sLine(330,200,330,470,{stroke:'#9EA39A',w:1});
+  s += sLine(360,200,360,470,{stroke:'#B7BBB3',w:0.9});
+  s += sLine(390,200,390,470,{stroke:'#B7BBB3',w:0.9});
+  s += '<circle cx="292" cy="320" r="48" fill="none" stroke="#8B9087" stroke-width="1"/>'
+    +'<line x1="244" y1="320" x2="340" y2="320" stroke="#8B9087" stroke-width="0.8"/>'
+    +'<line x1="292" y1="272" x2="292" y2="368" stroke="#8B9087" stroke-width="0.8"/>';
+  s += sLine(170,510,450,510,{stroke:'#8B9087',w:0.9});
+  [170,330,450].forEach(function(x){ s += sLine(x,507,x,513,{stroke:'#8B9087',w:1}); });
+  s += sText(250,526,'节点 A',{size:9,anchor:'middle',fill:'#5F645C'});
+  s += sText(452,330,'外墙',{size:8.5,fill:'#8A8F86'});
+  s += sText(452,346,'保温层',{size:8.5,fill:'#8A8F86'});
+  s += sText(190,190,'1:10',{size:8.5,fill:'#8A8F86',num:true});
+  return s;
+}
+function drawSite(p){
+  let s = '';
+  s += sRect(90,140,470,500,{stroke:'#8B9087',sw:1,dash:'7 4'});
+  s += sRect(160,250,140,150,{stroke:'#4A4E48',sw:2,fill:'#FDFDFC'});
+  s += sRect(370,300,140,150,{stroke:'#4A4E48',sw:2,fill:'#FDFDFC'});
+  s += sText(230,330,'1# 住宅',{size:11,anchor:'middle',fill:'#3D413B'});
+  s += sText(440,380,'2# 住宅',{size:11,anchor:'middle',fill:'#3D413B'});
+  s += sText(90,128,'用地红线',{size:8.5,fill:'#8A8F86'});
+  s += sLine(120,600,520,600,{stroke:'#B7BBB3',w:6});
+  s += sLine(120,600,520,600,{stroke:'#FFFFFF',w:0.8,dash:'8 8'});
+  s += sText(320,620,'小区道路',{size:8.5,anchor:'middle',fill:'#8A8F86'});
+  s += sText(470,220,'主入口',{size:8.5,fill:'#6F746C'});
+  s += '<path d="M470 228v18" stroke="#6F746C" stroke-width="0.9"/><path d="m466 242 4 6 4-6" fill="none" stroke="#6F746C" stroke-width="0.9"/>';
+  s += '<circle cx="530" cy="92" r="12" fill="none" stroke="#9EA39A" stroke-width="0.9"/>'
+    +'<path d="M530 102V82M530 82l-4 7M530 82l4 7" fill="none" stroke="#6F746C" stroke-width="1"/>'
+    +sText(530,118,'N',{size:8.5,anchor:'middle',fill:'#6F746C'});
+  return s;
+}
+function drawTable(p){
+  let s = '';
+  s += sText(80,92,'门窗表',{size:16,weight:500,fill:'#3D413B'});
+  s += sText(80,110,'云栖里二期住宅 · 建施-08',{size:8.5,fill:'#8A8F86'});
+  const cols = [80,190,330,430,510,560];
+  const rows = [130,170,210,250,290,330,370,410,450,490,530,570];
+  s += sRect(80,130,480,440,{stroke:'#8B9087',sw:1});
+  cols.slice(1).forEach(function(x){ s += sLine(x,130,x,570,{stroke:'#B7BBB3',w:0.8}); });
+  rows.slice(1).forEach(function(y){ s += sLine(80,y,560,y,{stroke:'#B7BBB3',w:0.8}); });
+  const head = ['编号','洞口尺寸','数量','材质','备注'];
+  head.forEach(function(t,i){ s += sText(cols[i]+8,155,t,{size:9.5,weight:500,fill:'#4E534C'}); });
+  const data = [
+    ['M1024','1000×2400','12','断桥铝','—'],
+    ['M1524','1500×2400','4','断桥铝','—'],
+    ['C1815','1800×1500','18','断桥铝','—'],
+    ['C1215','1200×1500','8','断桥铝','—'],
+    ['C0915','900×1500','6','断桥铝','卫生间'],
+    ['TLM2424','2400×2400','2','铝合金','露台']
+  ];
+  data.forEach(function(d,r){
+    d.forEach(function(v,i){
+      s += sText(cols[i]+8,194+r*40,v,{size:8.5,fill:i===2?'#5F645C':'#6F746C',num:i===0||i===2});
+    });
+  });
+  s += sText(80,606,'注：门窗性能指标详见设计说明；本表仅用于图号与数量核对。',{size:8.5,fill:'#8A8F86'});
+  return s;
+}
+function drawTextSheet(p){
+  let s = '';
+  s += sText(80,92,'建筑设计说明',{size:16,weight:500,fill:'#3D413B'});
+  s += sText(80,110,'云栖里二期住宅 · 建施-13',{size:8.5,fill:'#8A8F86'});
+  const lines = [
+    ['一、工程概况',0],
+    ['1. 本工程为云栖里二期住宅项目，地上三层。',0],
+    ['2. 本图应与总平面、结构、给排水、电气、暖通各专业图纸配合使用。',0],
+    ['二、设计依据',1],
+    ['1. 建设单位提供的设计任务书及场地地形图。',1],
+    ['2. 现行国家及地方有关建筑设计规范、标准。',1],
+    ['三、材料与构造',1],
+    ['1. 外墙保温燃烧性能等级 A 级，具体做法详见节点详图。',1],
+    ['2. 门窗性能指标详见门窗表；外窗气密性不低于 6 级。',1],
+    ['3. 卫生间、露台完成面标高低于相邻房间 15mm，并向地漏找坡。',1],
+    ['四、其他',1],
+    ['1. 图中所注尺寸除标高以米计外，其余均以毫米计。',1],
+    ['2. 施工前应核对各专业图纸，发现矛盾及时与设计单位联系。',1]
+  ];
+  let y = 145;
+  lines.forEach(function(l){
+    const head = l[1] === 0;
+    s += sText(80,y,l[0],{size:head?11.5:9.5,weight:head?600:400,fill:head?'#3D413B':'#5F645C'});
+    y += head ? 24 : 22;
+  });
+  return s;
+}
+function drawKind(p){
+  if(p.kind === 'site'){ return drawSite(p); }
+  if(p.kind === 'elevation'){ return drawElevation(p); }
+  if(p.kind === 'section'){ return drawSection(p); }
+  if(p.kind === 'detail'){ return drawDetail(p); }
+  if(p.kind === 'table'){ return drawTable(p); }
+  if(p.kind === 'text'){ return drawTextSheet(p); }
+  return drawPlan(p);
+}
+function noteArea(p){
+  let s = sText(58,694,'注：',{size:9.5,fill:'#6F746C'});
+  s += sText(58,710,'1. 本图尺寸以毫米计，标高以米计。',{size:9.2,fill:'#6F746C'});
+  if(p.note){ s += sText(58,726,p.note,{size:9.2,fill:'#4A4E48'}); }
+  return s;
+}
+function drawBars(x,y,w){
+  return '<rect x="'+x+'" y="'+(y-5)+'" width="'+w+'" height="4.2" rx="1" fill="#C9CCC6"/>'
+    +'<rect x="'+x+'" y="'+(y+1)+'" width="'+(w-10)+'" height="4.2" rx="1" fill="#D7DAD4"/>';
+}
+function titleBlock(p){
+  const tx=392,ty=752,tw=214,th=112;
+  let s = '';
+  s += sRect(tx,ty,tw,th,{stroke:'#8B9087',sw:1,fill:'#FFFFFF'});
+  s += sLine(tx,ty+28,tx+tw,ty+28,{stroke:'#B7BBB3',w:0.8});
+  s += sLine(tx,ty+56,tx+tw,ty+56,{stroke:'#B7BBB3',w:0.8});
+  s += sLine(tx,ty+84,tx+tw,ty+84,{stroke:'#B7BBB3',w:0.8});
+  s += sLine(516,ty+56,516,ty+th,{stroke:'#B7BBB3',w:0.8});
+  s += sText(tx+8,ty+19,'云栖里二期住宅施工图',{size:9.8,weight:500,fill:'#3D413B'});
+  s += sText(tx+8,ty+47,p.name,{size:10.2,weight:500,fill:'#3D413B'});
+  if(p.unreadable){
+    s += sText(tx+8,ty+75,'图号',{size:8.8,fill:'#7A7F77'});
+    s += drawBars(tx+50,ty+75,60);
+    s += sText(524,ty+75,'版次',{size:8.8,fill:'#7A7F77'});
+    s += drawBars(554,ty+75,36);
+    s += sText(tx+8,ty+103,'日期',{size:8.8,fill:'#7A7F77'});
+    s += drawBars(tx+50,ty+103,72);
+    s += sText(tx+8,ty+103+0,'',{size:1});
+  } else {
+    s += sText(tx+8,ty+75,'图号',{size:8.8,fill:'#7A7F77'});
+    s += sText(tx+50,ty+75,p.no,{size:9.2,fill:'#3D413B',num:true});
+    s += sText(524,ty+75,'版次',{size:8.8,fill:'#7A7F77'});
+    s += sText(554,ty+75,p.rev||'B',{size:9.2,fill:'#3D413B',num:true});
+    s += sText(tx+8,ty+103,'日期',{size:8.8,fill:'#7A7F77'});
+    if(p.unreadableDate){
+      s += drawBars(tx+50,ty+103,72);
+    } else {
+      s += sText(tx+50,ty+103,p.date||'2026.10',{size:9.2,fill:'#3D413B',num:true});
+    }
+  }
+  s += sText(524,ty+103,'比例',{size:8.8,fill:'#7A7F77'});
+  s += sText(554,ty+103,'1:100',{size:9,fill:'#3D413B',num:true});
+  if(p.unreadable){
+    s += '<rect x="'+tx+'" y="'+ty+'" width="'+tw+'" height="'+th+'" fill="none" stroke="#96611C" stroke-width="1.4" stroke-dasharray="4 3"/>';
+    s += sText(tx-8,ty+14,'图签无法读取 →',{size:8.8,anchor:'end',fill:'#96611C'});
+  } else if(p.unreadableDate){
+    s += '<rect x="'+(tx+44)+'" y="'+(ty+88)+'" width="80" height="20" fill="none" stroke="#96611C" stroke-width="1.3" stroke-dasharray="4 3"/>';
+    s += sText(tx-8,ty+103,'无法读取 →',{size:8.8,anchor:'end',fill:'#96611C'});
+  }
+  return s;
+}
+function highlightGroup(box,tone){
+  if(!box){ return ''; }
+  return '<g class="hl tone-'+(tone||'accent')+'" data-hl="change"><rect x="'+box.x+'" y="'+box.y+'" width="'+box.w+'" height="'+box.h+'" rx="1.5"/></g>';
+}
+function cropBox(box){
+  let w = clamp(box.w + 100,170,240);
+  let h = w / 1.9;
+  let cx = box.x + box.w/2;
+  let cy = box.y + box.h/2;
+  let x = clamp(cx - w/2, 8, 640-8-w);
+  let y = clamp(cy - h/2, 8, 900-8-h);
+  return {x:Math.round(x*10)/10,y:Math.round(y*10)/10,w:Math.round(w*10)/10,h:Math.round(h*10)/10};
+}
+function sheetSVG(p,opts){
+  opts = opts || {};
+  const vb = opts.viewBox ? (opts.viewBox.x+' '+opts.viewBox.y+' '+opts.viewBox.w+' '+opts.viewBox.h) : '0 0 640 900';
+  const content = drawFrame() + drawKind(p) + noteArea(p) + titleBlock(p) + highlightGroup(opts.highlight,opts.tone);
+  return '<svg class="sheet-svg" viewBox="'+vb+'" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+esc((p.no||'')+' '+(p.name||'')+' 图纸页')+'" preserveAspectRatio="xMidYMid meet">'+content+'</svg>';
+}
+
+function init(){
+  readStore();
+  try{ localStorage.setItem(STORAGE_KEY,localStorage.getItem(STORAGE_KEY)||'{}'); state.storageOk = true; }
+  catch(e){ state.storageOk = false; }
+  render();
+  document.getElementById('filePicker').addEventListener('change',onPickChange);
+  document.addEventListener('click',onClick);
+  document.addEventListener('keydown',onKey);
+  document.addEventListener('dragover',function(e){
+    const slot = e.target.closest && e.target.closest('.file-slot');
+    if(slot){ e.preventDefault(); slot.classList.add('drag-over'); }
+  });
+  document.addEventListener('dragleave',function(e){
+    const slot = e.target.closest && e.target.closest('.file-slot');
+    if(slot){ slot.classList.remove('drag-over'); }
+  });
+  document.addEventListener('drop',function(e){
+    const slot = e.target.closest && e.target.closest('.file-slot');
+    if(!slot){ return; }
+    e.preventDefault();
+    slot.classList.remove('drag-over');
+    const file = e.dataTransfer && e.dataTransfer.files ? e.dataTransfer.files[0] : null;
+    if(file){ handlePickedFile(slot.dataset.slot,file); }
+  });
+}
+init();
+</script>
+</body>
+</html>

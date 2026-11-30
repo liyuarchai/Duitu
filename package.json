@@ -1,0 +1,14 @@
+{
+  "name": "duitu-workspace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:stage1": "node --test tests/stage1-engine.test.mjs",
+    "test:stage2": "node --test tests/stage2-version.test.mjs",
+    "test:stage3": "node --test tests/stage3-package.test.mjs",
+    "test:stage4": "node --test tests/stage4-pilot.test.mjs",
+    "test:ui": "node --test tests/ui-browser.test.mjs",
+    "test:ocr": "node --test tests/local-ocr-browser.test.mjs"
+  }
+}
