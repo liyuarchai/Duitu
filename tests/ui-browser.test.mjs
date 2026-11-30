@@ -78,12 +78,16 @@ test('自包含原型完成首页、真实版本对照、交包核验、指标�
     assert.ok(await page.locator('.change').count() > 2);
     await page.locator('[data-filter="focus"]').click();
     assert.equal(await page.locator('.change').count(), 2);
+    await page.locator('[data-filter="all"]').click();
+    await page.locator('.change').last().click();
     await page.locator('[data-action="report"]').click();
     assert.match(await page.locator('.report-body').innerText(), /藤桥别墅/);
     assert.match(await page.locator('.report-body').innerText(), /Windows\.Media\.Ocr/);
     assert.doesNotMatch(await page.locator('.report-body').innerText(), /云栖里/);
     await page.locator('[data-action="back-workspace"]').click();
     await page.locator('.compare-body').waitFor();
+    assert.equal(await page.locator('.change').count(), 2);
+    assert.equal(await page.locator('[data-filter="focus"]').getAttribute('aria-pressed'), 'true');
     await page.context().setOffline(true);
     assert.equal(await page.locator('.change').count(), 2);
     await page.locator('.change').nth(1).click();

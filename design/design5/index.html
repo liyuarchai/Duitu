@@ -2810,6 +2810,19 @@ function bootBundledCase(){
 }
 
 
+function restoreBundledFocusSelection(){
+  if(state.runtime !== 'bundled'){ return false; }
+  markBundledFocus(state.changes);
+  const focused = state.changes.filter(function(change){ return !!change.focus; });
+  if(!focused.length){ return false; }
+  state.filter = 'focus';
+  if(!focused.some(function(change){ return change.id === state.activeChangeId; })){
+    state.page = focused[0].page;
+    state.activeChangeId = focused[0].id;
+  }
+  return true;
+}
+
 function persist(){
   const previous = readStore();
   const data = {changes:Object.assign({},previous.changes||{}),issues:Object.assign({},previous.issues||{}),excludedRegions:state.excludedRegions,ruleTemplate:state.ruleTemplate};
@@ -3222,7 +3235,8 @@ function paneHTML(version){
 
 function focusFilterButton(){
   if(!state.changes.some(function(change){ return !!change.focus; })){ return ''; }
-  return '<button type=' + String.fromCharCode(34) + 'button' + String.fromCharCode(34) + ' class=' + String.fromCharCode(34) + 'filter' + String.fromCharCode(34) + ' data-action=' + String.fromCharCode(34) + 'filter' + String.fromCharCode(34) + ' data-filter=' + String.fromCharCode(34) + 'focus' + String.fromCharCode(34) + ' aria-pressed=' + String.fromCharCode(34) + String.fromCharCode(39) + '+(state.filter===' + String.fromCharCode(39) + 'focus' + String.fromCharCode(39) + '?' + String.fromCharCode(39) + 'true' + String.fromCharCode(39) + ':' + String.fromCharCode(39) + 'false' + String.fromCharCode(39) + ')+' + String.fromCharCode(39) + String.fromCharCode(34) + '>重点</button>';
+  const pressed = state.filter === 'focus' ? 'true' : 'false';
+  return '<button type=button class=filter data-action=filter data-filter=focus aria-pressed='+pressed+'>重点</button>';
 }
 
 function filteredChanges(){
@@ -4470,6 +4484,7 @@ async function runActualPackageProc(){
 }
 
 function openCompare(){
+  restoreBundledFocusSelection();
   if(state.runtime !== 'real' && !state.versionResult){
     VPAGES = buildVPairs();
     state.changes = BASE_CHANGES.map(function(c){
@@ -5135,6 +5150,7 @@ function onClick(e){
   if(a === 'report'){ openReport(state.view === 'compare' ? 'version' : 'package'); return; }
   if(a === 'back-workspace'){
     state.view = state.reportKind === 'version' ? 'compare' : 'package';
+    restoreBundledFocusSelection();
     state.exportError = false;
     render();
     return;
