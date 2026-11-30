@@ -71,6 +71,14 @@ test('R2 version entry remains stable across repeated navigation and responsive 
     const initialNodes = await page.locator('body *').count();
     const initialImages = imageRequests.length;
     assert.ok(initialImages >= 2);
+    await page.locator('.focus-card').nth(0).click();
+    let evidenceText = (await page.locator('#evidenceWrap').innerText()).replace(/\s+/g,'');
+    assert.ok(evidenceText.includes('底层平面图') && evidenceText.includes('一层平面图'));
+    assert.equal(await page.locator('.pane-body g.hl rect').count(), 2);
+    await page.locator('.focus-card').nth(1).click();
+    evidenceText = (await page.locator('#evidenceWrap').innerText()).replace(/\s+/g,'');
+    assert.ok(evidenceText.includes('卧室') && evidenceText.includes('书房'));
+    assert.equal(imageRequests.length, initialImages, '切换重点不得重新请求页面图片');
 
     for(let index = 0; index < 30; index++){
       await page.locator('[data-action=start]').click();
@@ -83,6 +91,7 @@ test('R2 version entry remains stable across repeated navigation and responsive 
     assert.ok(Math.abs(repeatedNodes - initialNodes) <= 5, '重复进入后 DOM 节点不得持续增长');
 
     await page.locator('[data-filter=all]').click();
+    assert.match(await page.locator('.change').last().innerText(), /原始候选/);
     await page.locator('.change').last().click();
     const rawEvidence = await page.locator('#evidenceWrap').innerText();
     assert.ok(!rawEvidence.includes('房间名称'), '全部候选不应伪装成重点');

@@ -3307,7 +3307,7 @@ function railListHTML(){
     const oldTxt = c.oldText || '无';
     const newTxt = c.newText || '无';
     return '<button type="button" class="change" data-action="change" data-change-id="'+c.id+'" aria-current="'+(c.id===state.activeChangeId?'true':'false')+'">'
-      +'<span class="change-top"><span class="change-page">P'+(c.page+1)+'</span><span class="change-sheet">'+esc(c.sheet)+'</span><span class="change-type">'+TYPE[c.type]+'</span><span class="change-status">'+statusChip(c.status)+'</span></span>'
+      +'<span class="change-top"><span class="change-page">P'+(c.page+1)+'</span><span class="change-sheet">'+esc(c.sheet)+'</span><span class="change-type">'+TYPE[c.type]+'</span>'+(c.focus?'':'<span class="change-type">原始候选</span>')+'<span class="change-status">'+statusChip(c.status)+'</span></span>'
       +'<span class="change-vals">'
       +(c.oldText?'<span class="cv-old" title="'+esc(oldTxt)+'">'+esc(oldTxt)+'</span>':'<span class="cv-none">无</span>')
       +'<span class="cv-arrow">→</span>'
