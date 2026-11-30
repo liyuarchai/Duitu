@@ -4241,12 +4241,21 @@ function render(){
   app.innerHTML = html;
   renderLayers(false);
 }
+function recordViewHistory(view){
+  if(!view || view.indexOf('processing') === 0){ return; }
+  try{
+    if(history.state && history.state.duituView === view){ return; }
+    history.pushState({duituView:view},'',location.href);
+  }catch(error){}
+}
+
 function go(view){
   const wasProcessing = state.view === 'processingVersion' || state.view === 'processingPackage';
   const willProcessing = view === 'processingVersion' || view === 'processingPackage';
   if(wasProcessing && !willProcessing){ clearProc(); }
   state.view = view;
   state.overlay = null;
+  recordViewHistory(view);
   window.scrollTo(0,0);
   render();
 }
@@ -4554,7 +4563,7 @@ async function runActualPackageProc(){
   }
 }
 
-function openCompare(){
+function openCompare(historyHandled){
   if(state.runtime !== 'real' && !state.versionResult){
     VPAGES = buildVPairs();
     state.changes = BASE_CHANGES.map(function(c){
@@ -4581,6 +4590,7 @@ function openCompare(){
   state.immersive = false;
   state.evidenceOpen = true;
   state.noteOpen = false;
+  if(!historyHandled){ recordViewHistory('compare'); }
   render();
 }
 function openPackage(){
@@ -4615,6 +4625,7 @@ function openReport(kind){
   state.exportMessage = '';
   state.noteOpen = false;
   state.view = 'report';
+  recordViewHistory(kind === 'version' ? 'reportVersion' : 'reportPackage');
   state.overlay = null;
   window.scrollTo(0,0);
   render();
@@ -5763,6 +5774,18 @@ function init(){
   document.getElementById('rulePicker').addEventListener('change',onRuleTemplateChange);
   document.addEventListener('click',onClick);
   document.addEventListener('keydown',onKey);
+  try{
+    if(!history.state || !history.state.duituView){
+      history.replaceState({duituView:'start'},'',location.href);
+      if(state.view === 'compare'){ history.pushState({duituView:'compare'},'',location.href); }
+    }
+  }catch(error){}
+  window.addEventListener('popstate',function(event){
+    const target = event.state && event.state.duituView;
+    if(target === 'start'){ state.view = 'start'; state.overlay = null; render(); return; }
+    if(target === 'compare'){ openCompare(true); return; }
+    if(target === 'reportVersion' || target === 'reportPackage'){ state.reportKind = target === 'reportVersion' ? 'version' : 'package'; state.view = 'report'; render(); }
+  });
   window.addEventListener('pageshow',function(event){ if(event.persisted){ refreshBundledEntrySelection(); } });
   document.addEventListener('visibilitychange',function(){ if(!document.hidden){ refreshBundledEntrySelection(); } });
   let wasWide = window.innerWidth > 1280;
