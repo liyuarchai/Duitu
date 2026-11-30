@@ -56,6 +56,25 @@ test('XLSX 可读取内联字符串并映射图号列', async () => {
   assert.equal(result.rows[0].drawing_name, '总平面图');
 });
 
+test('XLSX 可识别组合表头并保留真实行号', async () => {
+  engine.context.__catalogXlsx = {
+    name: '图纸目录.xlsx',
+    bytes: makeXlsx([
+      ['图纸目录'],
+      ['工程名称', '藤桥别墅'],
+      ['序号', '图别图号', '图 纸 名 称', '图幅'],
+      ['1', '2', '3', '4'],
+      ['01', '建施-01', '建筑设计总说明', 'A2'],
+      ['02', '结施-01', '结构设计说明', 'A2']
+    ])
+  };
+  const result = JSON.parse(JSON.stringify(await engine.eval(`parseManifest(globalThis.__catalogXlsx)`)));
+  assert.equal(result.rows.length, 2);
+  assert.equal(result.rows[0].drawing_no_normalized, '建施-01');
+  assert.equal(result.rows[0].drawing_name, '建筑设计总说明');
+  assert.deepEqual(result.rows.map(row => row.row), [5, 6]);
+});
+
 test('缺少图号列时拒绝静默跳过清单', async () => {
   engine.context.__bad = manifestAsset('图名,版本\n总平面图,B');
   await assert.rejects(

@@ -2027,7 +2027,15 @@ function mapManifestHeader(header){
   const normalized = header.map(normalizeHeader);
   const map = {};
   Object.keys(synonyms).forEach(function(field){
-    const index = normalized.findIndex(function(item){ return synonyms[field].some(function(s){ return item === normalizeHeader(s); }); });
+    const candidates = synonyms[field].map(normalizeHeader);
+    let index = normalized.findIndex(function(item){ return candidates.some(function(candidate){ return item === candidate; }); });
+    if(index < 0){
+      index = normalized.findIndex(function(item){
+        return candidates.some(function(candidate){
+          return candidate.length >= 2 && /[\u4e00-\u9fff]/.test(candidate) && item.indexOf(candidate) >= 0;
+        });
+      });
+    }
     if(index >= 0){ map[field] = index; }
   });
   return map;
@@ -2043,12 +2051,14 @@ function rowsToExpected(rows){
   const output = [];
   rows.slice(headerIndex+1).forEach(function(row){
     const rawNo = row.values[map.drawing_no];
-    if(!String(rawNo||'').trim()){ return; }
+    const rawNoText = String(rawNo||'').trim();
+    const normalizedNo = normalizeDrawingNo(rawNoText);
+    if(!rawNoText || !normalizedNo || normalizedNo.charAt(0)==='-' || !/[A-Z\u4e00-\u9fff]/.test(normalizedNo)){ return; }
     const date = normalizeDate(row.values[map.date]);
     output.push({
       row:row.number,
-      drawing_no_raw:String(rawNo).trim(),
-      drawing_no_normalized:normalizeDrawingNo(rawNo),
+      drawing_no_raw:rawNoText,
+      drawing_no_normalized:normalizedNo,
       drawing_name:map.drawing_name != null ? String(row.values[map.drawing_name]||'').trim() : null,
       discipline:map.discipline != null ? String(row.values[map.discipline]||'').trim() : null,
       revision_raw:map.revision != null ? String(row.values[map.revision]||'').trim() : null,
