@@ -88,3 +88,89 @@ function actualDirectoryHTML(){
   }).join('');
   return '<section class=report-section><h2>实收图纸清单</h2><div class=table-wrap><table class=report-table><colgroup><col style="width:92px"><col><col style="width:130px"><col style="width:74px"><col style="width:120px"></colgroup><thead><tr><th>图号</th><th>识别图名</th><th>实际文件</th><th>页码</th><th>包内状态</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>';
 }
+function staticPackageManifest(){
+  return {
+    headers:['图号','图名'],
+    map:{drawing_no:0,drawing_name:1},
+    rows:PACKAGE_CASE.manifest.rows.map(function(row){ return Object.assign({},row); }),
+    source:{type:'xlsx',filename:PACKAGE_CASE.manifest.name,sha256:PACKAGE_CASE.manifest.sha256}
+  };
+}
+function staticPackageDocument(){
+  const fileId = stableId('file',[PACKAGE_CASE.pdf.sha256]);
+  const pages = PACKAGE_CASE.pages.map(function(source,index){
+    const page = {
+      page_id:stableId('page',[PACKAGE_CASE.pdf.sha256,index+1]),
+      file_id:fileId,
+      page_number:index+1,
+      width:source.width,
+      height:source.height,
+      rotation:0,
+      read_status:'unreadable',
+      source:'ocr',
+      text_blocks:[],
+      imageData:source.image
+    };
+    applyServiceOcrPage(page,{
+      width:source.ocr_width,
+      height:source.ocr_height,
+      rotation:source.rotation||0,
+      lines:source.lines||[]
+    });
+    page.rotation = 0;
+    page.display_rotation = source.rotation||0;
+    page.imageData = source.image;
+    page.ocr = {engine:'Windows.Media.Ocr',language:'zh-Hans-CN',confidence:null,dpi:240,rotation:source.rotation||0};
+    page.file = PACKAGE_CASE.pdf.name;
+    page.file_index = 0;
+    page.file_sha256 = PACKAGE_CASE.pdf.sha256;
+    page.package_page_index = index;
+    return page;
+  });
+  return {
+    files:[{file_index:0,name:PACKAGE_CASE.pdf.name,sha256:PACKAGE_CASE.pdf.sha256,page_count:pages.length}],
+    pages
+  };
+}
+function buildStaticPackageResult(){
+  const manifest = state.packageMode === 'reconcile' ? staticPackageManifest() : null;
+  const parsed = staticPackageDocument();
+  const requiredFields = manifest ? ['drawing_no','drawing_name'] : state.ruleTemplate.required_fields;
+  return comparePackageDocuments(manifest,parsed,state.packageMode === 'reconcile'?'complete':'self',{requiredFields});
+}
+function openStaticPackageResult(result){
+  applyPackageResult(result);
+  state.task.status = 'ready';
+  state.task.completed_at = new Date().toISOString();
+  state.task.project_name = PACKAGE_CASE.project_name;
+  state.view = 'package';
+  state.pkgFilter = 'dir';
+  const firstIssue = currentIssues()[0];
+  state.pkgPage = firstIssue && firstIssue.page != null ? firstIssue.page : 0;
+  state.pkgSel = firstIssue ? 'i:'+firstIssue.id : 'p:0';
+  state.noteOpen = false;
+  render();
+}
+function runStaticPackageProc(){
+  state.taskError = '';
+  state.task = {
+    task_id:'tengqiao-package-static',
+    task_type:'package_check',
+    project_name:PACKAGE_CASE.project_name,
+    mode:state.packageMode === 'reconcile'?'complete':'self',
+    status:'processing',
+    rule_version:RULE_VERSION,
+    created_at:new Date().toISOString(),
+    completed_at:null
+  };
+  state.view = 'processingPackage';
+  render();
+  try{
+    const result = buildStaticPackageResult();
+    openStaticPackageResult(result);
+  }catch(error){
+    state.taskError = error && error.message ? error.message : '静态示例处理失败。';
+    state.view = 'importPackage';
+    render();
+  }
+}

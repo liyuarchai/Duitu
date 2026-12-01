@@ -778,6 +778,7 @@ td .status{margin-top:1px}
 <input id="metricsPicker" type="file" accept=".json,application/json" hidden>
 <input id="rulePicker" type="file" accept=".json,application/json" hidden>
 <script src=./demo/tengqiao/case.js></script>
+<script src=./demo/package/tengqiao/case.js></script>
 <script src="r3-inspector.js"></script>
 <script>
 'use strict';
@@ -807,12 +808,13 @@ const STATUS = {
 const TYPE = {modified:'修改',added:'新增',removed:'删除',moved:'移动',page_added:'页面新增',page_removed:'页面删除'};
 const TONE = {danger:'danger',warn:'warn',accent:'accent',muted:'muted',ok:'ok'};
 const STORAGE_KEY = 'drawcheck.tengqiao.v1';
+const PACKAGE_CASE = globalThis.DUITU_TENGQIAO_PACKAGE_CASE || null;
 const DEMO_FILE = {
   v1:{name:'藤桥别墅平面图-1.pdf',meta:'1 页 · 横向 · OCR 300 DPI',demo:true},
   v2:{name:'藤桥别墅平面图-2.pdf',meta:'1 页 · 横向 · OCR 300 DPI',demo:true},
-  expected:{name:'图纸目录-藤桥别墅.xlsx',meta:'9 行 · 6 KB · 藤桥别墅示例',demo:true,demoPath:'demo/package/tengqiao/manifest.xlsx'},
+  expected:{name:'图纸目录-藤桥别墅.xlsx',meta:'9 行 · 6 KB · 藤桥别墅静态示例',demo:true,staticCase:true,demoPath:'demo/package/tengqiao/manifest.xlsx'},
   expectedPdf:{name:'云栖里二期_交图单.pdf',meta:'2 页 · 18 行图纸 · 1.8 MB',demo:true,sourceType:'pdf'},
-  pkg:{name:'建筑施工图.pdf',meta:'9 页 · 2.3 MB · 藤桥别墅示例',demo:true,demoPath:'demo/package/tengqiao/drawings.pdf'}
+  pkg:{name:'建筑施工图.pdf',meta:'9 页 · 2.3 MB · 藤桥别墅静态示例',demo:true,staticCase:true,demoPath:'demo/package/tengqiao/drawings.pdf'}
 };
 
 const V_PAGES = [
@@ -916,6 +918,7 @@ function formatSize(n){
 }
 function fileReady(key){
   const file = state && state.files ? state.files[key] : null;
+  if(file && file.staticCase && PACKAGE_CASE){ return true; }
   if(file && file.demoPath){ return !!state.assets[key]; }
   return !!file && (!!file.demo || file.valid === true);
 }
@@ -2804,7 +2807,7 @@ const state = {
   runtime:'demo',
   packageMode:'reconcile',
   packageDemoPrepared:false,
-  files:{v1:Object.assign({},DEMO_FILE.v1),v2:Object.assign({},DEMO_FILE.v2),expected:null,pkg:null},
+  files:{v1:Object.assign({},DEMO_FILE.v1),v2:Object.assign({},DEMO_FILE.v2),expected:Object.assign({},DEMO_FILE.expected),pkg:Object.assign({},DEMO_FILE.pkg)},
   assets:{v1:null,v2:null,expected:null,pkg:null},
   task:null,
   taskError:'',
@@ -2812,7 +2815,7 @@ const state = {
   bootError:'',
   versionResult:null,
   packageResult:null,
-  manifestPreview:null,
+  manifestPreview:PACKAGE_CASE?{rows:PACKAGE_CASE.manifest.rows,source:{type:'xlsx',filename:PACKAGE_CASE.manifest.name}}:null,
   metrics:null,
   metricError:'',
   templateError:'',
@@ -2866,6 +2869,12 @@ const state = {
 
 const BUNDLED_CASE = globalThis.DUITU_TENGQIAO_CASE || null;
 let undoTimer = null;
+function staticPackageDemoActive(){
+  if(!PACKAGE_CASE || !state || !state.files){ return false; }
+  return state.packageMode === 'self'
+    ? !!(state.files.pkg && state.files.pkg.staticCase)
+    : !!(state.files.expected && state.files.expected.staticCase && state.files.pkg && state.files.pkg.staticCase);
+}
 const bundledImageUrlCache = new Map();
 
 async function cacheBundledPageImages(){
@@ -3137,7 +3146,7 @@ function changeCounts(){
   return {total:items.length,done:done};
 }
 function currentIssues(){
-  if(state.runtime === 'real'){
+  if(state.runtime === 'real' || state.packageResult){
     return state.packageMode === 'self' ? state.issues.filter(function(issue){ return issue.page != null; }) : state.issues;
   }
   return state.packageMode === 'self' ? state.issues.filter(function(i){ return i.id === 'i5' || i.id === 'i6'; }) : state.issues;
@@ -3318,7 +3327,7 @@ function viewImportVersion(){
 function pkgFilePanel(key,label,formats,icon,f,prompt){
   const manifest = key === 'expected';
   const head = '<div class="pkg-file-head"><span class="pkg-file-label">'+esc(label)+'</span><span class="pkg-file-formats">'+esc(formats)+'</span>'
-    +((key==='pkg'||(manifest&&(!f||f.sourceType==='pdf')))&&state.ocrService==='ready'?tag('OCR 自动','ok'):'')+'</div>';
+    +(f&&f.staticCase?tag('静态示例','ok'):((key==='pkg'||(manifest&&(!f||f.sourceType==='pdf')))&&state.ocrService==='ready'?tag('OCR 自动','ok'):''))+'</div>';
   if(!f){
     return '<section class="pkg-file">'+head
       +'<div class="pkg-drop is-clickable" data-slot="'+key+'" data-action="pick" role="group" aria-label="'+esc(label+' 文件投放区')+'">'
@@ -3351,11 +3360,12 @@ function pkgFilePanel(key,label,formats,icon,f,prompt){
 
 function viewImportPackage(){
   const reconcile = state.packageMode === 'reconcile';
+  const staticDemo = staticPackageDemoActive();
   const filesReady = fileReady('pkg') && (!reconcile || fileReady('expected'));
-  const needsOcr = !!(state.assets.pkg && state.assets.pkg.scanPages || reconcile && state.assets.expected && state.assets.expected.scanPages);
+  const needsOcr = !staticDemo && !!(state.assets.pkg && state.assets.pkg.scanPages || reconcile && state.assets.expected && state.assets.expected.scanPages);
   const ocrMissing = needsOcr && state.ocrService !== 'ready';
   const ready = filesReady && !ocrMissing;
-  const status = state.taskError ? state.taskError : (ocrMissing ? '扫描 PDF 需要本地 OCR 服务' : (ready ? '文件已就绪' : '等待文件'));
+  const status = state.taskError ? state.taskError : (staticDemo ? '静态示例已就绪' : (ocrMissing ? '扫描 PDF 需要本地 OCR 服务' : (ready ? '文件已就绪' : '等待文件')));
   return '<div class="page">'
     +subbar()
     +'<div class="form-wrap">'
@@ -3374,7 +3384,7 @@ function viewImportPackage(){
     +(reconcile?pkgFilePanel('expected','应有清单','CSV / XLSX / PDF 交图单',ICON.sheet,state.files.expected,'拖放或选择文件'):'')
     +pkgFilePanel('pkg','实际图纸包','PDF / ZIP',ICON.file,state.files.pkg,'拖放或选择文件')
     +'</div>'
-    +'<p class="pkg-demo-note">'+ocrServiceTag()+' '+esc(ocrExplainer())+' '+ocrRetryHTML()+' 文件不会上传。</p>'
+    +'<p class="pkg-demo-note">'+(staticDemo?'<span class="tag tone-ok">静态示例已内置</span> 藤桥别墅目录与建筑施工图已包含在网页中，无需上传或 OCR。':ocrServiceTag()+' '+esc(ocrExplainer())+' '+ocrRetryHTML()+' 文件不会上传。')+'</p>'
     +'<div class="pkg-boundary'+(reconcile?'':' is-warn')+'"><span class="b-dot" aria-hidden="true"></span><span>'
     +(reconcile?'缺失依据清单；无法读取不判缺失。':'自洽检查不使用目录，不判缺图；仅核对包内重复、格式与图签。')
     +'</span></div>'
@@ -4440,7 +4450,8 @@ function go(view){
   recordViewHistory(view);
   window.scrollTo(0,0);
   render();
-  if(view === 'importVersion' || view === 'importPackage'){ checkLocalOcrService(); }
+  const versionDemo = !state.assets.v1 && !state.assets.v2 && state.files.v1 && state.files.v1.demo && state.files.v2 && state.files.v2.demo;
+  if((view === 'importVersion' && !versionDemo) || (view === 'importPackage' && !staticPackageDemoActive())){ checkLocalOcrService(); }
 }
 
 let procTimers = [];
@@ -4614,6 +4625,7 @@ async function runActualVersionProc(){
   }
 }
 function runPackageProc(){
+  if(staticPackageDemoActive()){ runStaticPackageProc(); return; }
   if(state.assets.pkg && (state.packageMode === 'self' || state.assets.expected)){
     runActualPackageProc();
     return;
@@ -5154,6 +5166,19 @@ async function loadPackageDemoFile(key){
     render();
   }
 }
+function restoreStaticPackageFiles(){
+  if(!PACKAGE_CASE){ return false; }
+  state.files.expected = Object.assign({},DEMO_FILE.expected,{staticCase:true});
+  state.files.pkg = Object.assign({},DEMO_FILE.pkg,{staticCase:true});
+  state.assets.expected = null;
+  state.assets.pkg = null;
+  state.manifestPreview = {rows:PACKAGE_CASE.manifest.rows,source:{type:'xlsx',filename:PACKAGE_CASE.manifest.name}};
+  state.packageResult = null;
+  state.issues = [];
+  state.taskError = '';
+  render();
+  return true;
+}
 
 async function preparePackageDemoFiles(){
   if(state.packageDemoPrepared){ return; }
@@ -5170,6 +5195,7 @@ function handleVersionDrop(key,file){
 async function handlePickedFile(key,file){
   if(!file){ return; }
   state.taskError = '';
+  if(key === 'expected'){ state.manifestPreview = null; }
   state.files[key] = {name:file.name,meta:formatSize(file.size)+' · 校验中',demo:false,valid:false};
   state.assets[key] = null;
   if(key === 'v1' || key === 'v2'){ state.versionResult = null; state.caseProjectName = ''; }
@@ -5260,6 +5286,7 @@ async function handlePickedFile(key,file){
   };
   state.assets[key] = parsedAsset;
   render();
+  if(parsedAsset.scanPages && state.ocrService !== 'ready'){ checkLocalOcrService(); }
   const btn = document.querySelector('[data-slot="'+key+'"] [data-action="pick"]');
   if(btn){ btn.focus(); }
 }
@@ -5347,6 +5374,7 @@ function onClick(e){
   }
   if(a === 'use-package-demo'){
     state.packageDemoPrepared = true;
+    if(restoreStaticPackageFiles()){ return; }
     (async function(){
       if(state.packageMode === 'reconcile'){ await loadPackageDemoFile('expected'); }
       await loadPackageDemoFile('pkg');
@@ -6086,7 +6114,10 @@ async function init(){
   document.addEventListener('visibilitychange',function(){
     if(document.hidden){ return; }
     if(state.runtime === 'bundled'){ refreshBundledEntrySelection(); }
-    else if(state.view === 'importVersion' || state.view === 'importPackage'){ checkLocalOcrService(); }
+    else if(state.view === 'importVersion' || state.view === 'importPackage'){
+      const versionDemo = !state.assets.v1 && !state.assets.v2 && state.files.v1 && state.files.v1.demo && state.files.v2 && state.files.v2.demo;
+      if((state.view === 'importVersion' && !versionDemo) || (state.view === 'importPackage' && !staticPackageDemoActive())){ checkLocalOcrService(); }
+    }
   });
   document.addEventListener('dragover',function(e){
     const slot = e.target.closest && e.target.closest('.file-slot, .vfile-drop, .pkg-drop');

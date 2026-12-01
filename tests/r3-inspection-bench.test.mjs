@@ -347,22 +347,37 @@ test('R3 统一检查台满足结构、复核、持久化、诊断与响应式�
   }
 });
 
-test('藤桥别墅真实交包示例会预检 OCR 并阻止必然失败的处理', { timeout: 30000 }, async () => {
+test('藤桥别墅真实交包示例可在纯静态服务器完成完整对账', { timeout: 30000 }, async () => {
   const server = await startServer();
   const base = 'http://127.0.0.1:' + server.address().port;
   const { chromium } = await import(pathToFileURL(playwrightPath).href);
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const errors = [];
+  const badResponses = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if(message.type() === 'error'){ errors.push(message.text()); } });
+  page.on('response', response => { if(response.status() >= 400){ badResponses.push(response.status()+' '+response.url()); } });
   try{
     await page.goto(base + '/', { waitUntil: 'networkidle' });
     await page.locator('[data-action=start]').click();
     await page.locator('[data-action=start-package]').click();
     await page.locator('[data-action=use-package-demo]').click();
-    await page.waitForFunction(() => !!(state.assets.expected && state.assets.pkg), null, { timeout: 15000 });
     assert.match(await page.locator('.pkg-files').innerText(), /图纸目录-藤桥别墅\.xlsx[\s\S]*建筑施工图\.pdf/);
-    assert.equal(await page.locator('[data-action=begin-package]').isDisabled(), true);
-    assert.match(await page.locator('.pkg-import-status').innerText(), /需要本地 OCR 服务/);
-    assert.equal(await page.locator('[data-action=retry-ocr]').isVisible(), true);
+    assert.match(await page.locator('.pkg-demo-note').innerText(), /静态示例已内置/);
+    assert.equal(await page.locator('[data-action=begin-package]').isDisabled(), false);
+    await page.locator('[data-action=begin-package]').click();
+    await page.locator('.pkg').waitFor({ timeout: 5000 });
+    assert.match(await page.locator('.summary').innerText(), /应有\s*9[\s\S]*实收\s*9[\s\S]*匹配\s*9[\s\S]*异常\s*0[\s\S]*待复核\s*0/);
+    assert.equal(await page.locator('.viewer-body image').count(), 1);
+    await page.locator('[data-action=start]').click();
+    await page.locator('[data-action=start-package]').click();
+    await page.locator('[data-action=set-mode][data-mode=self]').click();
+    await page.locator('[data-action=begin-package]').click();
+    await page.locator('.pkg').waitFor({ timeout: 5000 });
+    assert.match(await page.locator('.summary').innerText(), /目录\s*未使用[\s\S]*实收\s*9[\s\S]*异常\s*0[\s\S]*待复核\s*0/);
+    assert.deepEqual(badResponses, []);
+    assert.deepEqual(errors, []);
   }finally{
     await browser.close();
     await new Promise(resolve => server.close(resolve));

@@ -4,3 +4,8 @@ node_modules/
 .edge-test-profile/
 __pycache__/
 *.log
+.dsh_test.txt
+_acl_diag.ps1
+write-test.txt.txt
+/图纸目录-藤桥别墅.xlsx
+/测试图纸/

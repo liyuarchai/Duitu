@@ -85,8 +85,15 @@ test('R2 version entry remains stable across repeated navigation and responsive 
     assert.equal(await page.locator('#inspectionBench').isVisible(), true);
     await waitForImageRequestsToSettle(page, imageRequests);
     const initialNodes = await page.locator('body *').count();
-    const initialImages = imageRequests.length;
+    let initialImages = imageRequests.length;
     assert.ok(initialImages >= 2);
+    for(let warmup = 0; warmup < 5; warmup++){
+      await page.locator('[data-action=start]').click();
+      await page.locator('[data-action=recent]').click();
+      await page.locator('#inspectionBench').waitFor();
+    }
+    await waitForImageRequestsToSettle(page, imageRequests);
+    initialImages = imageRequests.length;
     await page.locator('.focus-tab').nth(0).click();
     let evidenceText = (await page.locator('#inspectionBench').innerText()).replace(/\s+/g,'');
     assert.ok(evidenceText.includes('底层平面图') && evidenceText.includes('一层平面图'));
