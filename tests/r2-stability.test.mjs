@@ -52,14 +52,14 @@ test('R2 version entry remains stable across repeated navigation and responsive 
 
   async function assertFocusState(label){
     await page.locator('.compare-body').waitFor();
-    assert.equal(await page.locator('.focus-card').count(), 2, label + ' 应显示两张重点卡片');
-    if(await page.locator('#changeList').count()){ assert.equal(await page.locator('.change').count(), 2, label + ' 应只显示两项重点'); }
-    assert.equal(await page.locator('.focus-card[aria-pressed=true]').count(), 1, label + ' 只能有一个激活重点');
-    const active = await page.locator('.focus-card[aria-pressed=true]').innerText();
+    assert.equal(await page.locator('.focus-tab').count(), 2, label + ' 应显示两张重点卡片');
+    if(await page.locator('.focus-tabs').count()){ assert.equal(await page.locator('.focus-tab').count(), 2, label + ' 应只显示两项重点'); }
+    assert.equal(await page.locator('.focus-tab[aria-selected=true]').count(), 1, label + ' 只能有一个激活重点');
+    const active = await page.locator('.focus-tab[aria-selected=true]').innerText();
     assert.ok(active.includes('房间名称') && active.includes('卧室') && active.includes('书房'), label + ' 默认应激活卧室到书房');
-    const cardsText = (await page.locator('.focus-card').allInnerTexts()).join(' ');
+    const cardsText = (await page.locator('.focus-tab').allInnerTexts()).join(' ');
     assert.ok(cardsText.includes('平面图名称') && cardsText.includes('底层平面图') && cardsText.includes('一层平面图'), label + ' 应始终显示平面图名称变化');
-    const evidence = (await page.locator('#evidenceWrap').innerText()).replace(/\s+/g,'');
+    const evidence = (await page.locator('#inspectionBench').innerText()).replace(/\s+/g,'');
     assert.ok(evidence.includes('卧室') && evidence.includes('书房'), label + ' 证据应显示房间变化');
     assert.ok(!evidence.includes('LC1') && !evidence.includes('LCI'), label + ' 证据不得残留原始 OCR 候选');
   }
@@ -67,16 +67,17 @@ test('R2 version entry remains stable across repeated navigation and responsive 
   try {
     await page.goto(base + '/', { waitUntil: 'networkidle' });
     await assertFocusState('冷启动');
-    assert.equal(await page.locator('#focusStrip').isVisible(), true);
+    assert.equal(await page.locator('#inspectionBench').isVisible(), true);
+    await page.waitForTimeout(300);
     const initialNodes = await page.locator('body *').count();
     const initialImages = imageRequests.length;
     assert.ok(initialImages >= 2);
-    await page.locator('.focus-card').nth(0).click();
-    let evidenceText = (await page.locator('#evidenceWrap').innerText()).replace(/\s+/g,'');
+    await page.locator('.focus-tab').nth(0).click();
+    let evidenceText = (await page.locator('#inspectionBench').innerText()).replace(/\s+/g,'');
     assert.ok(evidenceText.includes('底层平面图') && evidenceText.includes('一层平面图'));
     assert.equal(await page.locator('.pane-body g.hl rect').count(), 2);
-    await page.locator('.focus-card').nth(1).click();
-    evidenceText = (await page.locator('#evidenceWrap').innerText()).replace(/\s+/g,'');
+    await page.locator('.focus-tab').nth(1).click();
+    evidenceText = (await page.locator('#inspectionBench').innerText()).replace(/\s+/g,'');
     assert.ok(evidenceText.includes('卧室') && evidenceText.includes('书房'));
     assert.equal(imageRequests.length, initialImages, '切换重点不得重新请求页面图片');
 
@@ -90,13 +91,7 @@ test('R2 version entry remains stable across repeated navigation and responsive 
     const repeatedNodes = await page.locator('body *').count();
     assert.ok(Math.abs(repeatedNodes - initialNodes) <= 5, '重复进入后 DOM 节点不得持续增长');
 
-    await page.locator('[data-filter=all]').click();
-    assert.match(await page.locator('.change').last().innerText(), /原始候选/);
-    await page.locator('.change').last().click();
-    const rawEvidence = await page.locator('#evidenceWrap').innerText();
-    assert.ok(!rawEvidence.includes('房间名称'), '全部候选不应伪装成重点');
-    await page.locator('[data-filter=focus]').click();
-    await assertFocusState('从全部切回重点');
+    await assertFocusState('重复进入后保持重点');
 
     for(let index = 0; index < 10; index++){
       await page.locator('[data-action=report]').click();
@@ -104,8 +99,6 @@ test('R2 version entry remains stable across repeated navigation and responsive 
       await assertFocusState('第 ' + (index + 1) + ' 次报告返回');
     }
 
-    await page.locator('[data-filter=all]').click();
-    await page.locator('.change').last().click();
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
     await assertFocusState('pageshow 恢复');
 
@@ -121,9 +114,9 @@ test('R2 version entry remains stable across repeated navigation and responsive 
       const metrics = await page.evaluate(() => ({
         width: window.innerWidth,
         overflow: document.documentElement.scrollWidth - window.innerWidth,
-        cards: Array.from(document.querySelectorAll('.focus-card')).map(card => {
+        cards: Array.from(document.querySelectorAll('.focus-tab')).map(card => {
           const rect = card.getBoundingClientRect();
-          const values = card.querySelector('.focus-card-values');
+          const values = card.querySelector('.focus-tab-values');
           return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, clipped: values.scrollWidth > values.clientWidth + 1 };
         })
       }));
@@ -140,11 +133,11 @@ test('R2 version entry remains stable across repeated navigation and responsive 
     await page.waitForTimeout(80);
     const imagesBeforeToggle = imageRequests.length;
     for(let index = 0; index < 50; index++){
-      await page.locator('.focus-card').nth(index % 2).click();
+      await page.locator('.focus-tab').nth(index % 2).click();
     }
     assert.equal(imageRequests.length, imagesBeforeToggle, '切换重点不得重复请求页面图片');
     const transitionMs = await page.evaluate(async () => {
-      const cards = Array.from(document.querySelectorAll('.focus-card'));
+      const cards = Array.from(document.querySelectorAll('.focus-tab'));
       const start = performance.now();
       cards[0].click();
       await new Promise(resolve => requestAnimationFrame(resolve));
@@ -153,16 +146,16 @@ test('R2 version entry remains stable across repeated navigation and responsive 
     });
     assert.ok(transitionMs < 100, '重点切换两个动画帧内应完成，实际 ' + transitionMs + 'ms');
 
-    const beforeKeyboard = await page.locator('.focus-card[aria-pressed=true]').innerText();
+    const beforeKeyboard = await page.locator('.focus-tab[aria-selected=true]').innerText();
     await page.keyboard.press('j');
-    const afterJ = await page.locator('.focus-card[aria-pressed=true]').innerText();
+    const afterJ = await page.locator('.focus-tab[aria-selected=true]').innerText();
     await page.keyboard.press('k');
-    const afterK = await page.locator('.focus-card[aria-pressed=true]').innerText();
+    const afterK = await page.locator('.focus-tab[aria-selected=true]').innerText();
     assert.notEqual(afterJ, beforeKeyboard);
     assert.equal(afterK, beforeKeyboard);
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const transitionDuration = await page.locator('.focus-card').first().evaluate(node => getComputedStyle(node).transitionDuration);
+    const transitionDuration = await page.locator('.focus-tab').first().evaluate(node => getComputedStyle(node).transitionDuration);
     assert.ok(transitionDuration === '0s' || transitionDuration === '0.01ms', '减少动态效果时不得播放过渡动画');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 

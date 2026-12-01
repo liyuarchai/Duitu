@@ -9,6 +9,7 @@
     "test:stage3": "node --test tests/stage3-package.test.mjs",
     "test:stage4": "node --test tests/stage4-pilot.test.mjs",
     "test:ui": "node --test tests/ui-browser.test.mjs",
+    "test:r3": "node --test tests/r3-inspection-bench.test.mjs",
     "test:ocr": "node --test tests/local-ocr-browser.test.mjs"
   }
 }
