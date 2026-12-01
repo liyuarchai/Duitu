@@ -193,8 +193,6 @@ test('自包含原型完成首页、真实版本对照、交包核验、指标�
 
     await page.locator('[data-action="start"]').click();
     await page.locator('[data-action="start-package"]').click();
-    await page.locator('[data-action="clear-slot"][data-slot="expected"]').click();
-    await page.locator('[data-action="clear-slot"][data-slot="pkg"]').click();
     chooserPromise = page.waitForEvent('filechooser');
     await page.locator('.pkg-drop-actions [data-action="pick-manifest-pdf"]').click();
     chooser = await chooserPromise;
@@ -246,7 +244,7 @@ test('自包含原型完成首页、真实版本对照、交包核验、指标�
     assert.equal(await page.locator('[data-action="begin-package"]').isEnabled(), true);
     await page.locator('[data-action="begin-package"]').click();
     await page.locator('.pkg').waitFor();
-    assert.match(await page.locator('.pkg-boundary').first().innerText(), /未提供清单，不判缺图/);
+    assert.match(await page.locator('.pkg-boundary').first().innerText(), /自洽检查不使用目录，不判缺图/);
 
     const failurePage = await browser.newPage();
     await failurePage.route('**/demo/tengqiao/case.js', route => route.abort());

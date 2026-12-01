@@ -80,3 +80,11 @@ function diagnosticDrawerHTML(){
     +'<div class=diagnostic-copy role=note>识别候选，不属于业务结论。原始候选不计入待复核，也不提供业务确认操作。</div>'
     +'<div class=diagnostic-list>'+(candidates.length?candidates.map(diagnosticItemHTML).join(''):'<p class=hint>当前没有原始候选。</p>')+'</div></aside></div>';
 }
+function actualDirectoryHTML(){
+  if(state.packageMode !== 'self'){ return ''; }
+  const rows = PKG_PAGES.map(function(page,index){
+    const issue = currentIssues().find(function(item){ return item.page === index; });
+    return '<tr><td class=mono>'+esc(page.no)+'</td><td>'+esc(page.name)+'</td><td>'+esc(page.file||'')+'</td><td class=mono>第 '+(index+1)+' 页</td><td>'+esc(issue?issue.category:'未发现包内问题')+'</td></tr>';
+  }).join('');
+  return '<section class=report-section><h2>实收图纸清单</h2><div class=table-wrap><table class=report-table><colgroup><col style="width:92px"><col><col style="width:130px"><col style="width:74px"><col style="width:120px"></colgroup><thead><tr><th>图号</th><th>识别图名</th><th>实际文件</th><th>页码</th><th>包内状态</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>';
+}

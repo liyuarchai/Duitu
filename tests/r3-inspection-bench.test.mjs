@@ -58,6 +58,21 @@ async function nextFrames(page, count = 2){
   }, count);
 }
 
+async function waitForImageRequestsToSettle(page, state, quietMs = 500, maxMs = 5000){
+  const started = Date.now();
+  let lastCount = -1;
+  let lastChange = Date.now();
+  while(Date.now() - started < maxMs){
+    await page.waitForTimeout(100);
+    if(state.imageRequests.length !== lastCount){
+      lastCount = state.imageRequests.length;
+      lastChange = Date.now();
+    }else if(Date.now() - lastChange >= quietMs){
+      return;
+    }
+  }
+}
+
 test('R3 统一检查台满足结构、复核、持久化、诊断与响应式验收', { timeout: 180000 }, async () => {
   const server = await startServer();
   const base = 'http://127.0.0.1:' + server.address().port;
@@ -278,6 +293,7 @@ test('R3 统一检查台满足结构、复核、持久化、诊断与响应式�
     const reducedDuration = await page.locator('.focus-tab').first().evaluate(node => getComputedStyle(node).transitionDuration);
     assert.ok(reducedDuration.split(',').every(value => value.trim() === '0s'));
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await waitForImageRequestsToSettle(page, observed);
     const heapBefore = await page.evaluate(() => performance.memory ? performance.memory.usedJSHeapSize : 0);
     const nodesBefore = await page.locator('body *').count();
     const imagesBeforeMemory = observed.imageRequests.length;
@@ -325,6 +341,63 @@ test('R3 统一检查台满足结构、复核、持久化、诊断与响应式�
       assert.deepEqual(shotObserved.badResponses, []);
       await shotPage.close();
     }
+  }finally{
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test('藤桥别墅真实交包示例会预检 OCR 并阻止必然失败的处理', { timeout: 30000 }, async () => {
+  const server = await startServer();
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const { chromium } = await import(pathToFileURL(playwrightPath).href);
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  try{
+    await page.goto(base + '/', { waitUntil: 'networkidle' });
+    await page.locator('[data-action=start]').click();
+    await page.locator('[data-action=start-package]').click();
+    await page.locator('[data-action=use-package-demo]').click();
+    await page.waitForFunction(() => !!(state.assets.expected && state.assets.pkg), null, { timeout: 15000 });
+    assert.match(await page.locator('.pkg-files').innerText(), /图纸目录-藤桥别墅\.xlsx[\s\S]*建筑施工图\.pdf/);
+    assert.equal(await page.locator('[data-action=begin-package]').isDisabled(), true);
+    assert.match(await page.locator('.pkg-import-status').innerText(), /需要本地 OCR 服务/);
+    assert.equal(await page.locator('[data-action=retry-ocr]').isVisible(), true);
+  }finally{
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test('交包问题复核会更新状态、待复核数量和持久化数据', { timeout: 30000 }, async () => {
+  const server = await startServer();
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const { chromium } = await import(pathToFileURL(playwrightPath).href);
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if(message.type() === 'error'){ errors.push(message.text()); } });
+  try{
+    await page.goto(base + '/', { waitUntil: 'networkidle' });
+    await page.evaluate(() => openPackage());
+    await page.locator('.pkg').waitFor();
+    const pending = page.locator('.summary .stat').nth(4).locator('.stat-value');
+    const initialPending = Number(await pending.innerText());
+    const issueId = await page.evaluate(() => selectedIssue().id);
+    await page.locator('.pkg-ev [data-scope=issue][data-status=confirmed]').click();
+    assert.equal(Number(await pending.innerText()), initialPending - 1);
+    assert.match(await page.locator('.pkg-review-current').innerText(), /已确认/);
+    assert.equal(await page.locator('.pkg-ev [data-scope=issue][data-status=confirmed]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.evaluate(id => {
+      const data = JSON.parse(localStorage.getItem('drawcheck.tengqiao.v1') || '{}');
+      return data.issues[id].status;
+    }, issueId), 'confirmed');
+    await page.locator('.pkg-ev [data-scope=issue][data-status=ignored]').click();
+    assert.match(await page.locator('.pkg-review-current').innerText(), /已忽略/);
+    await page.locator('.pkg-ev [data-scope=issue][data-status=pending]').click();
+    assert.equal(Number(await pending.innerText()), initialPending);
+    assert.deepEqual(errors, []);
   }finally{
     await browser.close();
     await new Promise(resolve => server.close(resolve));

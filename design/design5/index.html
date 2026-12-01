@@ -222,6 +222,7 @@ svg{display:block}
 .pkg-demo-btn{color:var(--accent-ink)}
 .pkg-demo-btn:hover{color:var(--accent-ink);background:var(--accent-soft);border-color:var(--line-strong)}
 .pkg-demo-note{font-size:11.5px;color:var(--ink-3);line-height:1.6;margin-top:14px}
+.pkg-demo-note .link-btn{font-size:11.5px;margin-left:4px}
 .pkg-boundary{display:flex;align-items:flex-start;gap:7px;margin-top:8px;font-size:11.5px;color:var(--ink-2);line-height:1.6}
 .pkg-boundary .b-dot{width:6px;height:6px;border-radius:50%;background:var(--ink-3);flex:0 0 6px;margin-top:6px}
 .pkg-boundary.is-warn{color:var(--warn)}
@@ -229,6 +230,7 @@ svg{display:block}
 .pkg-import-foot{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
 .pkg-import-status{font-size:11.5px;color:var(--ink-3);line-height:1.5}
 .pkg-import-foot .btn{margin-left:auto}
+.pkg-import-foot .btn[data-action=use-package-demo]{margin-left:0}
 @media (max-width:1360px){
   .pkg-files{gap:24px}
   .pkg-file{padding:18px 18px 19px}
@@ -523,7 +525,7 @@ svg{display:block}
 .pkg-row[aria-current="true"]{background:var(--accent-soft)}
 .pkg-row-top{display:flex;align-items:center;gap:6px;min-width:0}
 .pkg-row-no{font-family:var(--font-mono);font-size:10px;color:var(--ink-2);white-space:nowrap}
-.pkg-row-name{font-size:11.5px;line-height:1.5;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pkg-row-name{grid-column:1/-1;font-size:11.5px;line-height:1.5;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pkg-row-sub{grid-column:1/-1;font-family:var(--font-mono);font-size:9.5px;color:var(--ink-3);line-height:1.5;margin-top:2px}
 .pkg-row .status{align-self:start;margin-top:2px}
 .pkg-view{display:grid;grid-template-rows:40px minmax(0,1fr);min-height:0;min-width:0;background:var(--canvas)}
@@ -539,6 +541,7 @@ svg{display:block}
 .viewer-empty .files{margin-top:8px;font-family:var(--font-mono);font-size:10px;color:var(--ink-3);line-height:1.7}
 .pkg-ev{overflow:auto;min-height:0;background:var(--surface);border-left:1px solid var(--line);padding:14px 16px 20px}
 .pkg-ev-kicker{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pkg-review-current{margin-left:auto;padding:2px 7px;border:1px solid var(--line);border-radius:2px;background:var(--surface-2);font-size:10.5px;color:var(--ink-2);white-space:nowrap}
 .pkg-ev-title{font-size:14px;font-weight:600;line-height:1.5;margin-top:7px;overflow-wrap:anywhere}
 .kv{margin-top:11px;border-top:1px solid var(--line)}
 .kv div{display:grid;grid-template-columns:56px minmax(0,1fr);gap:8px;padding:7px 0;border-bottom:1px solid rgba(28,30,28,.07)}
@@ -807,9 +810,9 @@ const STORAGE_KEY = 'drawcheck.tengqiao.v1';
 const DEMO_FILE = {
   v1:{name:'藤桥别墅平面图-1.pdf',meta:'1 页 · 横向 · OCR 300 DPI',demo:true},
   v2:{name:'藤桥别墅平面图-2.pdf',meta:'1 页 · 横向 · OCR 300 DPI',demo:true},
-  expected:{name:'云栖里二期_应有图纸清单.xlsx',meta:'18 行 · 12 KB',demo:true},
+  expected:{name:'图纸目录-藤桥别墅.xlsx',meta:'9 行 · 6 KB · 藤桥别墅示例',demo:true,demoPath:'demo/package/tengqiao/manifest.xlsx'},
   expectedPdf:{name:'云栖里二期_交图单.pdf',meta:'2 页 · 18 行图纸 · 1.8 MB',demo:true,sourceType:'pdf'},
-  pkg:{name:'云栖里二期_施工图交付包.zip',meta:'4 个 PDF · 17 页 · 24.8 MB',demo:true}
+  pkg:{name:'建筑施工图.pdf',meta:'9 页 · 2.3 MB · 藤桥别墅示例',demo:true,demoPath:'demo/package/tengqiao/drawings.pdf'}
 };
 
 const V_PAGES = [
@@ -913,6 +916,7 @@ function formatSize(n){
 }
 function fileReady(key){
   const file = state && state.files ? state.files[key] : null;
+  if(file && file.demoPath){ return !!state.assets[key]; }
   return !!file && (!!file.demo || file.valid === true);
 }
 function shortText(s,n){
@@ -1341,6 +1345,7 @@ function parsePdfTitleBlock(textBlocks,pageNumber){
     });
     if(preferredName || nearby.length){ drawingName = (preferredName||nearby[0]).text.replace(/\s+/g,' '); }
     if(drawingName && normalizeText(drawingName).length < 2){ drawingName = null; }
+    if(drawingName){ drawingName = drawingName.replace(/\s+/g,'').replaceAll('图号','').replaceAll('工程号','').trim(); }
   }
   const anchorY = numberBlock ? numberBlock.bbox[1] : 0;
   const nearbyBlocks = numberBlock ? blocks.filter(function(block){ return Math.abs(block.bbox[1]-anchorY)<130; }) : blocks;
@@ -1639,11 +1644,29 @@ async function enrichDocumentWithServiceOcr(document,asset,mode){
   const result = await requestServiceOcr(bytes,pages.map(function(page){ return page.page_number; }),asset.name||document.filename,mode||'title-block');
   const byNumber = new Map((result.pages||[]).map(function(page){ return [Number(page.page_number),page]; }));
   pages.forEach(function(page){ applyServiceOcrPage(page,byNumber.get(Number(page.page_number))); });
+  const fallbackPages = (mode||'title-block') === 'title-block'
+    ? pages.filter(function(page){ return !pageDrawingName(page) || !pageDrawingNo(page); })
+    : [];
+  if(fallbackPages.length){
+    try{
+      const fallback = await requestServiceOcr(
+        bytes,
+        fallbackPages.map(function(page){ return page.page_number; }),
+        asset.name||document.filename,
+        'full'
+      );
+      const fallbackByNumber = new Map((fallback.pages||[]).map(function(page){ return [Number(page.page_number),page]; }));
+      fallbackPages.forEach(function(page){ applyServiceOcrPage(page,fallbackByNumber.get(Number(page.page_number))); });
+    }catch(error){
+      state.lastOcrNotice = error && error.message ? error.message : '整页 OCR 补充识别失败。';
+    }
+  }
   document.ocr = {
     engine:result.engine||'Windows.Media.Ocr',
     language:result.language||state.ocrLanguage,
     dpi:result.dpi||144,
-    scanned_pages:pages.length
+    scanned_pages:pages.length,
+    fallback_pages:fallbackPages.length
   };
   state.lastOcrNotice = '本地 OCR · '+(result.language||state.ocrLanguage||'zh-Hans-CN')+' · '+pages.length+' 页';
   return document;
@@ -2445,6 +2468,8 @@ function drawingNamesEquivalent(expected,actual){
   if(left.indexOf('未识别')===0 || right.length<2){ return true; }
   if(left===right || left.indexOf(right)>=0 || right.indexOf(left)>=0){ return true; }
   if(textSimilarity(left,right)>=0.55){ return true; }
+  const specificTopics = ['总平面图','底层平面图','一层平面图','二层平面图','三层平面图','屋面平面图','立面图','剖面图','节点大样','门窗表','设计说明','楼梯详图'];
+  if(specificTopics.some(function(topic){ return left.indexOf(topic)>=0 && right.indexOf(topic)>=0; })){ return true; }
   const keywords = ['设计说明','总平面','平面图','立面图','剖面图','节点','大样','门窗','基础','柱','梁','板','楼梯','给排水','电气','系统','详图'];
   return keywords.filter(function(keyword){ return left.indexOf(keyword)>=0 && right.indexOf(keyword)>=0; }).length >= 2;
 }
@@ -2778,7 +2803,8 @@ const state = {
   offline:true,
   runtime:'demo',
   packageMode:'reconcile',
-  files:{v1:Object.assign({},DEMO_FILE.v1),v2:Object.assign({},DEMO_FILE.v2),expected:Object.assign({},DEMO_FILE.expected),pkg:Object.assign({},DEMO_FILE.pkg)},
+  packageDemoPrepared:false,
+  files:{v1:Object.assign({},DEMO_FILE.v1),v2:Object.assign({},DEMO_FILE.v2),expected:null,pkg:null},
   assets:{v1:null,v2:null,expected:null,pkg:null},
   task:null,
   taskError:'',
@@ -2853,11 +2879,18 @@ async function cacheBundledPageImages(){
     try{
       const response = await fetch(url);
       if(!response.ok){ return; }
-      const objectUrl = URL.createObjectURL(await response.blob());
-      bundledImageUrlCache.set(url, objectUrl);
+      const blob = await response.blob();
+      const dataUrl = await new Promise(function(resolve,reject){
+        const reader = new FileReader();
+        reader.onload = function(){ resolve(String(reader.result||'')); };
+        reader.onerror = function(){ reject(reader.error||new Error('图片读取失败。')); };
+        reader.readAsDataURL(blob);
+      });
+      if(!dataUrl){ return; }
+      bundledImageUrlCache.set(url, dataUrl);
       VPAGES.forEach(function(pair){
         [pair.a,pair.b].forEach(function(page){
-          if(page && page.imageData === url){ page.imageData = objectUrl; }
+          if(page && page.imageData === url){ page.imageData = dataUrl; }
         });
       });
     }catch(error){}
@@ -3058,7 +3091,11 @@ function ocrExplainer(){
   if(state.ocrService === 'file'){
     return '当前是文件方式打开；使用本地网址可启用扫描 PDF 的 OCR。';
   }
-  return '本地 OCR 服务未连接；文字层 PDF 仍可正常处理。';
+  return '本地 OCR 服务未连接；扫描 PDF 需要先使用项目启动器打开 http://127.0.0.1:8765/。';
+}
+function ocrRetryHTML(){
+  if(state.ocrService === 'ready' || state.ocrService === 'checking' || state.ocrService === 'bundled'){ return ''; }
+  return ' <button type=button class=link-btn data-action=retry-ocr>重新检测 OCR</button>';
 }
 function iconBtn(action,label,icon,extra){
   return '<button type="button" class="icon-btn" data-action="'+action+'" aria-label="'+esc(label)+'"'+(extra||'')+'>'+icon+'</button>';
@@ -3100,8 +3137,14 @@ function changeCounts(){
   return {total:items.length,done:done};
 }
 function currentIssues(){
-  if(state.runtime === 'real'){ return state.issues; }
+  if(state.runtime === 'real'){
+    return state.packageMode === 'self' ? state.issues.filter(function(issue){ return issue.page != null; }) : state.issues;
+  }
   return state.packageMode === 'self' ? state.issues.filter(function(i){ return i.id === 'i5' || i.id === 'i6'; }) : state.issues;
+}
+function packageHints(){
+  if(state.packageMode !== 'self'){ return []; }
+  return state.issues.filter(function(issue){ return issue.page == null && issue.category === '图签字段未提供'; });
 }
 function selectedIssue(){
   if(!state.pkgSel || state.pkgSel.indexOf('i:') !== 0){ return null; }
@@ -3249,7 +3292,10 @@ function versionFileSlot(key,label,versionNo,f,emptyLabel){
 }
 
 function viewImportVersion(){
-  const ready = fileReady('v1') && fileReady('v2');
+  const filesReady = fileReady('v1') && fileReady('v2');
+  const needsOcr = !!(state.assets.v1 && state.assets.v1.scanPages || state.assets.v2 && state.assets.v2.scanPages);
+  const ocrMissing = needsOcr && state.ocrService !== 'ready';
+  const ready = filesReady && !ocrMissing;
   return '<div class="page">'
     +subbar()
     +'<div class="form-wrap">'
@@ -3259,11 +3305,11 @@ function viewImportVersion(){
     +versionFileSlot('v1','V1 · 旧版','V1.0',state.files.v1,'选择文件')
     +versionFileSlot('v2','V2 · 新版','V2.0',state.files.v2,'选择文件')
     +'</div>'
-    +'<div class="boundary-line"><span class="b-dot" aria-hidden="true"></span><span>'+ocrServiceTag()+' '+esc(ocrExplainer())+'</span></div>'
+    +'<div class="boundary-line"><span class="b-dot" aria-hidden="true"></span><span>'+ocrServiceTag()+' '+esc(ocrExplainer())+''+ocrRetryHTML()+'</span></div>'
     +'<div class="form-actions">'
     +'<button type="button" class="btn btn-primary" data-action="begin-version"'+(ready?'':' disabled')+'>开始对照</button>'
     +'<button type="button" class="btn btn-text" data-action="start">取消</button>'
-    +'<span class="action-note'+(state.taskError?' boundary-line warn':'')+'" role="status">'+(state.taskError?esc(state.taskError):(ready?'文件已就绪':'等待文件'))+'</span>'
+    +'<span class="action-note'+(state.taskError?' boundary-line warn':'')+'" role="status">'+(state.taskError?esc(state.taskError):(ocrMissing?'扫描 PDF 需要本地 OCR 服务':(ready?'文件已就绪':'等待文件')))+'</span>'
     +'</div>'
     +'</div>'
     +'</div>';
@@ -3272,7 +3318,7 @@ function viewImportVersion(){
 function pkgFilePanel(key,label,formats,icon,f,prompt){
   const manifest = key === 'expected';
   const head = '<div class="pkg-file-head"><span class="pkg-file-label">'+esc(label)+'</span><span class="pkg-file-formats">'+esc(formats)+'</span>'
-    +(state.ocrService==='ready'?tag('OCR 自动','ok'):'')+'</div>';
+    +((key==='pkg'||(manifest&&(!f||f.sourceType==='pdf')))&&state.ocrService==='ready'?tag('OCR 自动','ok'):'')+'</div>';
   if(!f){
     return '<section class="pkg-file">'+head
       +'<div class="pkg-drop is-clickable" data-slot="'+key+'" data-action="pick" role="group" aria-label="'+esc(label+' 文件投放区')+'">'
@@ -3305,8 +3351,11 @@ function pkgFilePanel(key,label,formats,icon,f,prompt){
 
 function viewImportPackage(){
   const reconcile = state.packageMode === 'reconcile';
-  const ready = fileReady('pkg') && (!reconcile || fileReady('expected'));
-  const status = state.taskError ? state.taskError : (ready ? '文件已就绪' : '等待文件');
+  const filesReady = fileReady('pkg') && (!reconcile || fileReady('expected'));
+  const needsOcr = !!(state.assets.pkg && state.assets.pkg.scanPages || reconcile && state.assets.expected && state.assets.expected.scanPages);
+  const ocrMissing = needsOcr && state.ocrService !== 'ready';
+  const ready = filesReady && !ocrMissing;
+  const status = state.taskError ? state.taskError : (ocrMissing ? '扫描 PDF 需要本地 OCR 服务' : (ready ? '文件已就绪' : '等待文件'));
   return '<div class="page">'
     +subbar()
     +'<div class="form-wrap">'
@@ -3325,11 +3374,12 @@ function viewImportPackage(){
     +(reconcile?pkgFilePanel('expected','应有清单','CSV / XLSX / PDF 交图单',ICON.sheet,state.files.expected,'拖放或选择文件'):'')
     +pkgFilePanel('pkg','实际图纸包','PDF / ZIP',ICON.file,state.files.pkg,'拖放或选择文件')
     +'</div>'
-    +'<p class="pkg-demo-note">'+ocrServiceTag()+' '+esc(ocrExplainer())+' 文件不会上传。</p>'
+    +'<p class="pkg-demo-note">'+ocrServiceTag()+' '+esc(ocrExplainer())+' '+ocrRetryHTML()+' 文件不会上传。</p>'
     +'<div class="pkg-boundary'+(reconcile?'':' is-warn')+'"><span class="b-dot" aria-hidden="true"></span><span>'
-    +(reconcile?'缺失依据清单；无法读取不判缺失。':'未提供清单，不判缺图。')
+    +(reconcile?'缺失依据清单；无法读取不判缺失。':'自洽检查不使用目录，不判缺图；仅核对包内重复、格式与图签。')
     +'</span></div>'
     +'<div class="pkg-import-foot">'
+    +'<button type="button" class="btn btn-text" data-action="use-package-demo">载入藤桥别墅示例</button>'
     +'<span class="pkg-import-status" role="status">'+esc(status)+'</span>'
     +'<button type="button" class="btn btn-primary" data-action="begin-package"'+(ready?'':' disabled')+'>开始核验</button>'
     +'</div>'
@@ -3633,7 +3683,7 @@ function pkgRowsHTMLForExpected(){
     }
     const st = expectedStatus(e);
     html += '<button type="button" class="pkg-row" data-action="pkg-row" data-key="e:'+esc(e.no)+'" aria-current="'+(isPkgRowActive('e:'+e.no)?'true':'false')+'">'
-      +'<span class="pkg-row-top"><span class="pkg-row-no">'+esc(e.no)+'</span>'+'<span class="status tone-'+st.tone+'"><span class="dot" aria-hidden="true"></span>'+st.label+'</span></span>'
+      +'<span class="pkg-row-top"><span class="pkg-row-no">'+esc(e.no)+'</span>'+(st.issue?'<span class="status tone-'+st.tone+'"><span class="dot" aria-hidden="true"></span>'+st.label+'</span>':'')+'</span>'
       +'<span class="pkg-row-name">'+esc(e.name)+'</span>'
       +'<span class="pkg-row-sub">清单第 '+e.row+' 行</span>'
       +'</button>';
@@ -3649,9 +3699,9 @@ function pkgRowsHTMLForActual(){
       html += '<p class="group-label">'+esc(lastFile)+'</p>';
     }
     const iss = currentIssues().find(function(x){ return x.page===i && x.category!=='缺失'; });
-    const label = iss ? {text:iss.category,tone:iss.tone} : (p.read_status && p.read_status!=='readable' ? {text:'无法读取',tone:'warn'} : {text:'图签可读',tone:'neutral'});
+    const label = iss ? {text:iss.category,tone:iss.tone} : (state.packageMode === 'self' ? null : (p.read_status && p.read_status!=='readable' ? {text:'无法读取',tone:'warn'} : {text:'图签可读',tone:'neutral'}));
     html += '<button type="button" class="pkg-row" data-action="pkg-row" data-key="p:'+i+'" aria-current="'+(isPkgRowActive('p:'+i)?'true':'false')+'">'
-      +'<span class="pkg-row-top"><span class="pkg-row-no">'+esc(p.no)+'</span><span class="status tone-'+label.tone+'"><span class="dot" aria-hidden="true"></span>'+label.text+'</span></span>'
+      +'<span class="pkg-row-top"><span class="pkg-row-no">'+esc(p.no)+'</span>'+(label?'<span class="status tone-'+label.tone+'"><span class="dot" aria-hidden="true"></span>'+label.text+'</span>':'')+'</span>'
       +'<span class="pkg-row-name">'+esc(p.name)+'</span>'
       +'<span class="pkg-row-sub">第 '+(i+1)+' / '+PKG_PAGES.length+' 页</span>'
       +'</button>';
@@ -3707,20 +3757,23 @@ function pkgListHTML(){
 }
 function pkgSummary(){
   const c = pkgCounts();
+  const reviewPending = reviewCounts(currentIssues()).pending;
   function stat(label,value,isText){
     return '<div class="stat"><span class="stat-label">'+label+'</span><span class="stat-value'+(isText?' is-text':'')+'">'+esc(String(value))+'</span></div>';
   }
   return '<div class="summary">'
-    +stat('应有',c.expected,state.packageMode==='self')
+    +stat(state.packageMode==='self'?'目录':'应有',state.packageMode==='self'?'未使用':c.expected,state.packageMode==='self')
     +stat('实收',c.actual)
     +stat('匹配',c.matched,state.packageMode==='self')
     +stat('异常',c.abnormal)
-    +stat('待确认',c.uncertain)
+    +stat('待复核',reviewPending)
     +'</div>';
 }
 function pkgBoundary(){
   if(state.packageMode === 'self'){
-    return '<div class="pkg-boundary warn"><span class="b-dot" aria-hidden="true"></span><span>未提供清单，不判缺图。</span></div>';
+    const hints = packageHints();
+    const hintText = hints.length ? ' 模板提示：'+hints.map(function(issue){ return issue.title; }).join('；')+'，不计入待复核。' : '';
+    return '<div class="pkg-boundary warn"><span class="b-dot" aria-hidden="true"></span><span>自洽检查不使用目录，不判缺图；只核对包内重复、格式与图签。'+hintText+'</span></div>';
   }
   return '<div class="pkg-boundary"><span class="b-dot" aria-hidden="true"></span><span>缺失依据清单；无法读取不判缺失。</span></div>';
 }
@@ -3764,7 +3817,7 @@ function viewerHTML(){
     +'<div class="viewer-body">'+sheetSVG(page,{highlight:highlight,tone:tone})+'</div>';
 }
 function issuePanelHTML(i){
-  return '<div class="pkg-ev-kicker"><span class="tag tone-'+i.tone+'">'+esc(i.category)+'</span></div>'
+  return '<div class="pkg-ev-kicker"><span class="tag tone-'+i.tone+'">'+esc(i.category)+'</span><span class=pkg-review-current aria-live=polite>复核状态：'+STATUS[i.status].label+'</span></div>'
     +'<h2 class="pkg-ev-title">'+esc(i.title)+'</h2>'
     +'<dl class="kv"><div><dt>实际值</dt><dd>'+esc(i.actual)+'</dd></div>'
     +'<div><dt>期望值</dt><dd>'+esc(i.expected)+'</dd></div>'
@@ -3809,7 +3862,7 @@ function pkgEvidenceHTML(){
 function viewPackage(){
   return '<div class="pkg">'
     +'<header class="appbar">'
-    +'<div class="appbar-left">'+iconBtn('start','返回',ICON.left)+'<span class="brandmark">对图·工作台</span><span class="crumb">云栖里二期 · 交包核验</span><span class="mode-label">'+(state.packageMode==='reconcile'?'完整对账':'自洽检查')+'</span></div>'
+    +'<div class="appbar-left">'+iconBtn('start','返回',ICON.left)+'<span class="brandmark">对图·工作台</span><span class="crumb">'+esc(projectDisplayName())+' · 交包核验</span><span class="mode-label">'+(state.packageMode==='reconcile'?'完整对账':'自洽检查')+'</span></div>'
     +'<p class="scope">'+(state.packageMode==='reconcile'?'核对清单、图纸与图签。':'检查包内重复、格式与图签。')+'</p>'
     +'<div class="appbar-right">'+offlinePill()
     +'<button type="button" class="btn btn-primary btn-sm" data-action="report">生成报告</button>'
@@ -3988,6 +4041,7 @@ function packageExportSheets(){
     ['应有清单',state.packageMode==='reconcile'&&state.files.expected?state.files.expected.name:'未提供'],
     ['实际包',state.files.pkg?state.files.pkg.name:''],
     ['检查范围','仅核对清单、图纸与图签，不判断设计正确性，不构成审图意见。'],
+    ['模板提示',packageHints().map(function(issue){ return issue.title; }).join('；')||'无'],
     ['待复核',counts.pending],['确认',counts.confirmed],['误报',counts.false_positive],['忽略',counts.ignored]
   ];
   const directory = [['标准目录'],['图号','图名','实际文件','实际页码','清单行','状态','规则','复核']];
@@ -4153,6 +4207,7 @@ function versionReportHTML(){
 function packageReportHTML(){
   const issues = currentIssues();
   const counts = reviewCounts(issues);
+  const pendingReview = counts.pending;
   const c = pkgCounts();
   const matched = matchedExpected();
   const mode = state.packageMode === 'reconcile' ? '完整对账' : '自洽检查';
@@ -4178,7 +4233,7 @@ function packageReportHTML(){
   return '<div class="report-body">'
     +'<h1 class="report-title">《图纸包交包核验报告》</h1>'
     +reportMeta([
-      ['项目','云栖里二期'],
+      ['项目',projectDisplayName()],
       ['检查模式',mode],
       ['应有清单',state.packageMode==='reconcile'?(state.files.expected?state.files.expected.name:'—'):'未提供'],
       ['实际包',state.files.pkg?state.files.pkg.name:'—'],
@@ -4190,13 +4245,14 @@ function packageReportHTML(){
     ])
     +'<section class="report-section"><h2>结果</h2>'
     +'<div class="report-nums">'
-    +'<div class="report-num"><strong>'+esc(String(c.expected))+'</strong><span>应有</span></div>'
+    +'<div class="report-num"><strong>'+esc(state.packageMode==='reconcile'?String(c.expected):'未使用')+'</strong><span>'+(state.packageMode==='reconcile'?'应有':'目录')+'</span></div>'
     +'<div class="report-num"><strong>'+c.actual+'</strong><span>实收</span></div>'
     +'<div class="report-num"><strong>'+esc(String(c.matched))+'</strong><span>匹配</span></div>'
     +'<div class="report-num"><strong>'+c.abnormal+'</strong><span>异常</span></div>'
-    +'<div class="report-num"><strong>'+c.uncertain+'</strong><span>待确认</span></div>'
+    +'<div class="report-num"><strong>'+pendingReview+'</strong><span>待复核</span></div>'
     +'</div>'
     +'</section>'
+    +actualDirectoryHTML()
     +'<section class="report-section"><h2>匹配与读取</h2><p class="match-list">'+matchedText+'</p></section>'
     +(normalRows?'<section class="report-section"><h2>正常匹配图纸</h2><div class="table-wrap"><table class="report-table"><colgroup><col style="width:92px"><col><col style="width:58px"><col style="width:74px"><col style="width:120px"></colgroup><thead><tr><th>图号</th><th>图名</th><th>版本</th><th>页码</th><th>文件</th></tr></thead><tbody>'+normalRows+'</tbody></table></div></section>':'')
     +'<section class="report-section"><h2>问题与页面证据</h2><div class="table-wrap"><table class="report-table"><colgroup><col style="width:92px"><col><col style="width:140px"><col style="width:140px"><col style="width:60px"><col style="width:86px"></colgroup><thead><tr><th>图号</th><th>问题</th><th>实际值</th><th>期望值</th><th>规则</th><th>复核</th></tr></thead><tbody>'+issueRows+'</tbody></table></div></section>'
@@ -4384,6 +4440,7 @@ function go(view){
   recordViewHistory(view);
   window.scrollTo(0,0);
   render();
+  if(view === 'importVersion' || view === 'importPackage'){ checkLocalOcrService(); }
 }
 
 let procTimers = [];
@@ -4998,6 +5055,7 @@ function pkgGoPage(i){
 function setIssueStatus(status){
   const i = selectedIssue();
   if(!i || !STATUS[status]){ return; }
+  if(i.status === status){ return; }
   i.status = status;
   recordReview(i,'review_status');
   commitSaved();
@@ -5006,6 +5064,11 @@ function setIssueStatus(status){
   document.querySelectorAll('.seg-btn[data-scope="issue"]').forEach(function(b){
     b.setAttribute('aria-pressed', b.dataset.status === i.status ? 'true' : 'false');
   });
+  const summary = document.querySelector('.summary');
+  if(summary){ summary.outerHTML = pkgSummary(); }
+  paintPackage();
+  const active = document.querySelector('.seg-btn[data-scope="issue"][data-status="'+i.status+'"]');
+  if(active){ active.focus(); }
   if(state.noteOpen){ refreshNoteToggle(); }
 }
 function issueNext(dir){
@@ -5077,6 +5140,28 @@ function showVfileError(key,msg){
   if(err){ err.textContent = msg || ''; err.hidden = !msg; }
   drop.classList.toggle('is-error',!!msg);
 }
+async function loadPackageDemoFile(key){
+  const demo = DEMO_FILE[key];
+  if(!demo || !demo.demoPath){ return; }
+  try{
+    const response = await fetch(demo.demoPath,{cache:'no-store'});
+    if(!response.ok){ throw new Error('示例文件无法读取。'); }
+    const blob = await response.blob();
+    const mime = key === 'expected' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/pdf';
+    await handlePickedFile(key,new File([blob],demo.name,{type:mime}));
+  }catch(error){
+    state.taskError = error && error.message ? error.message : '示例文件加载失败。';
+    render();
+  }
+}
+
+async function preparePackageDemoFiles(){
+  if(state.packageDemoPrepared){ return; }
+  state.packageDemoPrepared = true;
+  if(!state.assets.expected && state.files.expected && state.files.expected.demoPath){ await loadPackageDemoFile('expected'); }
+  if(!state.assets.pkg && state.files.pkg && state.files.pkg.demoPath){ await loadPackageDemoFile('pkg'); }
+}
+
 function handleVersionDrop(key,file){
   if(!isPdfFile(file)){ showVfileError(key,'格式不支持，请重新选择。'); return; }
   showVfileError(key,'');
@@ -5254,6 +5339,20 @@ function onClick(e){
     return;
   }
   if(a === 'undo-review'){ undoLastReview(); return; }
+  if(a === 'retry-ocr'){
+    state.ocrService = 'checking';
+    render();
+    checkLocalOcrService();
+    return;
+  }
+  if(a === 'use-package-demo'){
+    state.packageDemoPrepared = true;
+    (async function(){
+      if(state.packageMode === 'reconcile'){ await loadPackageDemoFile('expected'); }
+      await loadPackageDemoFile('pkg');
+    })();
+    return;
+  }
   if(a === 'start'){ go('start'); return; }
   if(a === 'reload-app'){ window.location.reload(); return; }
   if(a === 'start-version'){ go('importVersion'); return; }
@@ -5298,6 +5397,7 @@ function onClick(e){
   if(a === 'use-demo'){
     const key = el.dataset.slot;
     if(DEMO_FILE[key]){
+      if(DEMO_FILE[key].demoPath){ loadPackageDemoFile(key); return; }
       state.files[key] = Object.assign({},DEMO_FILE[key]);
       state.assets[key] = null;
       if(key === 'expected'){ state.manifestPreview = null; }
@@ -5983,7 +6083,11 @@ async function init(){
     if(target === 'reportVersion' || target === 'reportPackage'){ state.reportKind = target === 'reportVersion' ? 'version' : 'package'; state.view = 'report'; render(); }
   });
   window.addEventListener('pageshow',function(event){ if(event.persisted){ refreshBundledEntrySelection(); } });
-  document.addEventListener('visibilitychange',function(){ if(!document.hidden){ refreshBundledEntrySelection(); } });
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden){ return; }
+    if(state.runtime === 'bundled'){ refreshBundledEntrySelection(); }
+    else if(state.view === 'importVersion' || state.view === 'importPackage'){ checkLocalOcrService(); }
+  });
   document.addEventListener('dragover',function(e){
     const slot = e.target.closest && e.target.closest('.file-slot, .vfile-drop, .pkg-drop');
     if(slot){ e.preventDefault(); slot.classList.add('drag-over'); }

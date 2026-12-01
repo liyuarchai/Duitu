@@ -34,6 +34,7 @@ export function loadEngine() {
     window: { innerWidth: 1440 }
   });
   vm.runInContext(source, context, { filename: 'design/design5/index.html' });
+  vm.runInContext(fs.readFileSync(path.join(root, 'design', 'design5', 'r3-inspector.js'), 'utf8'), context, { filename: 'design/design5/r3-inspector.js' });
   return {
     html,
     context,
